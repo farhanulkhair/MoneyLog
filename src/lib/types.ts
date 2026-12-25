@@ -165,3 +165,51 @@ export interface SplitBillRecord {
   created_at?: string;
   updated_at?: string;
 }
+
+export interface WidgetToken {
+  user_id: string;
+  token: string;
+  enabled: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WidgetCategoryItem {
+  id: string;
+  name: string;
+  icon: string;
+  color: string;
+  total: number;
+  totalText: string;
+  count: number;
+  percentage: number;
+}
+
+export interface WidgetExpenseItem {
+  id: string;
+  description: string;
+  amount: number;
+  amountText: string;
+  categoryName: string;
+  categoryIcon: string;
+  categoryColor: string;
+}
+
+export interface WidgetSummaryResponse {
+  date: string;
+  dateLabel: string;
+  updatedAt: string;
+  isWeekend: boolean;
+  sessionLabel: string;
+  expenseToday: number;
+  expenseTodayText: string;
+  limitToday: number | null;
+  limitTodayText: string;
+  savingToday: number | null;
+  savingTodayText: string;
+  savingIsNegative: boolean;
+  isOverride: boolean;
+  totalTransactions: number;
+  categories: WidgetCategoryItem[];
+  recentExpenses: WidgetExpenseItem[];
+}

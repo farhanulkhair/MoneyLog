@@ -25,6 +25,11 @@ export async function updateSession(request: NextRequest) {
     }
   );
 
+  // Allow public token-authenticated widget endpoints without login redirect
+  if (request.nextUrl.pathname.startsWith("/api/widget")) {
+    return supabaseResponse;
+  }
+
   const {
     data: { user },
   } = await supabase.auth.getUser();

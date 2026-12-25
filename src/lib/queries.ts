@@ -16,6 +16,7 @@ import type {
   DebtWithPerson,
   SplitBillParticipant,
   SplitBillRecord,
+  WidgetToken,
 } from "./types";
 import {
   startOfMonth,
@@ -1301,4 +1302,63 @@ export async function updateSplitBill(
 export async function deleteSplitBill(id: string): Promise<void> {
   const { error } = await supabase.from("split_bills").delete().eq("id", id);
   if (error) throw error;
+}
+
+// ─── WIDGET TOKENS ─────────────────────────────────────────────
+function createSecureTokenHex(bytes = 32): string {
+  const arr = new Uint8Array(bytes);
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    crypto.getRandomValues(arr);
+  } else {
+    for (let i = 0; i < arr.length; i++) {
+      arr[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  return Array.from(arr)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+export async function getWidgetToken(): Promise<WidgetToken | null> {
+  const user = await requireUser();
+  const { data, error } = await supabase
+    .from("widget_tokens")
+    .select("*")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+export async function generateOrResetWidgetToken(): Promise<WidgetToken> {
+  const user = await requireUser();
+  const token = createSecureTokenHex(32);
+  const { data, error } = await supabase
+    .from("widget_tokens")
+    .upsert(
+      {
+        user_id: user.id,
+        token,
+        enabled: true,
+      },
+      { onConflict: "user_id" }
+    )
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function setWidgetTokenEnabled(
+  enabled: boolean
+): Promise<WidgetToken> {
+  const user = await requireUser();
+  const { data, error } = await supabase
+    .from("widget_tokens")
+    .update({ enabled })
+    .eq("user_id", user.id)
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
 }

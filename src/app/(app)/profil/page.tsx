@@ -11,6 +11,7 @@ import { useToast } from "@/components/ui/Toast";
 import { useTheme, type ThemeMode } from "@/components/providers/ThemeProvider";
 import { CategoryPersonalization } from "@/components/profil/CategoryPersonalization";
 import { DailyLimitSettingsCard } from "@/components/profil/DailyLimitSettingsCard";
+import { WidgetSettingsCard } from "@/components/profil/WidgetSettingsCard";
 import { SyncIndicator } from "@/components/offline/SyncIndicator";
 import { ProfileSkeleton } from "@/components/ui/Skeleton";
 import { getOutboxItems } from "@/lib/offline/outbox";
@@ -338,6 +339,7 @@ function ProfileContent() {
       ) : (
         <div className="space-y-4">
           <DailyLimitSettingsCard />
+          <WidgetSettingsCard />
           <CategoryPersonalization />
         </div>
       )}
