@@ -1,21 +1,44 @@
-/** Chart segments — green & yellow family (high contrast). */
+/** Fallback palette when a category has no valid hex color stored. */
 export const CHART_SEGMENT_COLORS = [
-  "#136f2b",
-  "#ffd300",
-  "#c9e265",
-  "#0e5a22",
-  "#e6b800",
-  "#5a9c3d",
-  "#f5e6a8",
-  "#2d8a47",
-  "#b8860b",
-  "#8fbc55",
-  "#1f5c2e",
-  "#fff3b0",
-  "#4a7c3a",
-  "#d4a017",
+  "#1f53aa",
+  "#3f84c8",
+  "#2a397a",
+  "#0d9488",
+  "#d97706",
+  "#64748b",
+  "#ea580c",
+  "#0891b2",
+  "#65a30d",
+  "#db2777",
+  "#dc2626",
+  "#86b9e1",
+  "#475569",
+  "#24234c",
 ];
 
 export function chartColorForIndex(index: number): string {
   return CHART_SEGMENT_COLORS[index % CHART_SEGMENT_COLORS.length];
+}
+
+export function normalizeHexColor(input: string | null | undefined): string | null {
+  if (!input) return null;
+  let s = input.trim();
+  if (!s) return null;
+  if (!s.startsWith("#")) s = `#${s}`;
+  if (/^#[0-9A-Fa-f]{6}$/.test(s)) return s.toLowerCase();
+  if (/^#[0-9A-Fa-f]{3}$/.test(s)) {
+    const r = s[1];
+    const g = s[2];
+    const b = s[3];
+    return `#${r}${r}${g}${g}${b}${b}`.toLowerCase();
+  }
+  return null;
+}
+
+/** Always prefer the category's chosen color; fall back to palette only if invalid/empty. */
+export function resolveCategoryColor(
+  categoryColor: string | null | undefined,
+  fallbackIndex: number
+): string {
+  return normalizeHexColor(categoryColor) ?? chartColorForIndex(fallbackIndex);
 }

@@ -15,6 +15,9 @@ interface AddTransferModalProps {
   }) => Promise<void>;
 }
 
+const inputClass =
+  "w-full px-3.5 py-2.5 text-sm bg-surface-subtle/60 border border-border rounded-xl text-foreground placeholder:text-muted-light focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-shadow";
+
 export function AddTransferModal({
   isOpen,
   onClose,
@@ -45,38 +48,38 @@ export function AddTransferModal({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Catat Transfer Masuk">
+    <Modal isOpen={isOpen} onClose={onClose} title="Catat Uang Masuk">
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="block text-xs font-medium text-gray-600 mb-1.5">
-            Jumlah Transfer (ribu Rp)
+          <label className="block text-xs font-medium text-muted mb-1.5">
+            Jumlah (ribu Rp)
           </label>
           <input
             type="number"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-            placeholder="contoh: 600 (= Rp600.000)"
+            placeholder="contoh: 600 (= Rp 600.000)"
             min={1}
-            className="w-full px-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-shadow"
+            className={`${inputClass} tabular-nums`}
             required
           />
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-gray-600 mb-1.5">
-            Tanggal Transfer
+          <label className="block text-xs font-medium text-muted mb-1.5">
+            Tanggal
           </label>
           <input
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
-            className="w-full px-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-shadow"
+            className={inputClass}
             required
           />
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-gray-600 mb-1.5">
+          <label className="block text-xs font-medium text-muted mb-1.5">
             Catatan (opsional)
           </label>
           <input
@@ -84,7 +87,7 @@ export function AddTransferModal({
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="contoh: Transfer bulanan"
-            className="w-full px-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-shadow"
+            className={inputClass}
           />
         </div>
 
@@ -94,7 +97,7 @@ export function AddTransferModal({
           className="w-full"
           size="lg"
         >
-          {loading ? "Menyimpan..." : "Simpan Transfer"}
+          {loading ? "Menyimpan..." : "Simpan Uang Masuk"}
         </Button>
       </form>
     </Modal>

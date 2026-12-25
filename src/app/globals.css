@@ -1,51 +1,130 @@
 @import "tailwindcss";
 
-/* Brand: green + yellow palette */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* MoneyLog v2 — Sapphire Navy Financial Design System
+ * Reference palette ("Сапфир"): #181129, #24234C, #2A397A, #1F53AA, #3F84C8, #86B9E1, #D4EAF8
+ * Semantic financial colors stay strict: Red = Expense/Over/Danger, Green = Saving+/Paid/Success, Amber = Warning.
+ */
 :root {
-  --background: #f2f6f2;
-  --foreground: #0f1f14;
-  --brand-green: #136f2b;
-  --brand-yellow: #ffd300;
-  --brand-lime: #c9e265;
-  --brand-mint: #dee7d9;
-  --primary: #136f2b;
-  --primary-light: #1a8a38;
-  --primary-dark: #0e5a22;
-  --accent: #ffd300;
+  --background: #f4f7fb;
+  --foreground: #181129;
   --surface: #ffffff;
-  --muted: #4a5d4e;
-  --border: #c5d4c5;
-  --success: #136f2b;
+  --surface-subtle: #eaf0f8;
+  --surface-elevated: #ffffff;
+  --primary: #1f53aa;
+  --primary-light: #3f84c8;
+  --primary-dark: #2a397a;
+  --primary-soft: #d4eaf8;
+  --primary-foreground: #ffffff;
+  --accent: #3f84c8;
+  --accent-soft: #e6f2fb;
+  --muted: #525d73;
+  --muted-light: #7c879e;
+  --border: #dce4f0;
+  --border-strong: #c0cde0;
+  --success: #15803d;
+  --success-soft: #dcfce7;
   --danger: #dc2626;
+  --danger-soft: #fee2e2;
+  --warning: #b45309;
+  --warning-soft: #fef3c7;
+  --hero-bg: #243673;
+  --hero-fg: #f4f8fd;
+  --hero-muted: #b6d2ef;
+  --hero-border: rgba(212, 234, 248, 0.18);
+  --nav-bg: #1d2b5e;
+  --nav-fg: #d4eaf8;
+  --skeleton-base: #e2eaf4;
+  --skeleton-shine: #eef3fa;
+}
+
+.dark {
+  --background: #0f172a;
+  --foreground: #f0f5fc;
+  --surface: #172342;
+  --surface-subtle: #203059;
+  --surface-elevated: #2a397a;
+  --primary: #3f84c8;
+  --primary-light: #86b9e1;
+  --primary-dark: #1f53aa;
+  --primary-soft: rgba(63, 132, 200, 0.22);
+  --primary-foreground: #ffffff;
+  --accent: #86b9e1;
+  --accent-soft: rgba(134, 185, 225, 0.18);
+  --muted: #9eb4d4;
+  --muted-light: #7188ab;
+  --border: #263660;
+  --border-strong: #354b82;
+  --success: #4ade80;
+  --success-soft: rgba(74, 222, 128, 0.15);
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.16);
+  --warning: #fbbf24;
+  --warning-soft: rgba(251, 191, 36, 0.16);
+  --hero-bg: #243673;
+  --hero-fg: #f4f8fd;
+  --hero-muted: #b6d2ef;
+  --hero-border: rgba(134, 185, 225, 0.22);
+  --nav-bg: #19254a;
+  --nav-fg: #d4eaf8;
+  --skeleton-base: #1c2a4d;
+  --skeleton-shine: #273966;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-surface-elevated: var(--surface-elevated);
   --color-primary: var(--primary);
   --color-primary-light: var(--primary-light);
   --color-primary-dark: var(--primary-dark);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-foreground: var(--primary-foreground);
   --color-accent: var(--accent);
-  --color-surface: var(--surface);
+  --color-accent-soft: var(--accent-soft);
   --color-muted: var(--muted);
+  --color-muted-light: var(--muted-light);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
   --color-danger: var(--danger);
-  --color-brand-green: #136f2b;
-  --color-brand-yellow: #ffd300;
-  --color-brand-lime: #c9e265;
-  --color-brand-mint: #dee7d9;
-  --font-sans: var(--font-poppins), "Poppins", system-ui, sans-serif;
+  --color-danger-soft: var(--danger-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-hero-bg: var(--hero-bg);
+  --color-hero-fg: var(--hero-fg);
+  --color-hero-muted: var(--hero-muted);
+  --color-nav-bg: var(--nav-bg);
+  --color-nav-fg: var(--nav-fg);
+  --font-sans: var(--font-plus-jakarta), "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+}
+
+html {
+  color-scheme: light;
+}
+
+html.dark {
+  color-scheme: dark;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
+  caret-color: var(--primary);
+}
+
+::selection {
+  background-color: var(--primary-soft);
+  color: var(--foreground);
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #a8c4a8 transparent;
+  scrollbar-color: var(--border-strong) transparent;
 }
 
 .safe-bottom {
@@ -54,7 +133,7 @@ body {
 
 @keyframes slide-up {
   from {
-    transform: translateY(100%);
+    transform: translateY(20px);
     opacity: 0;
   }
   to {
@@ -64,25 +143,37 @@ body {
 }
 
 .animate-slide-up {
-  animation: slide-up 0.3s ease-out;
+  animation: slide-up 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes fade-in {
   from {
     opacity: 0;
-    transform: translateY(8px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
 .animate-fade-in {
-  animation: fade-in 0.4s ease-out;
+  animation: fade-in 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Skeleton shimmer */
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-scale-in {
+  animation: scale-in 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 @keyframes shimmer {
   0% {
     background-position: -200% 0;
@@ -95,43 +186,20 @@ body {
 .skeleton {
   background: linear-gradient(
     90deg,
-    #e8ede8 25%,
-    #f0f5f0 37%,
-    #e8ede8 63%
+    var(--skeleton-base) 25%,
+    var(--skeleton-shine) 37%,
+    var(--skeleton-base) 63%
   );
   background-size: 200% 100%;
-  animation: shimmer 1.6s ease-in-out infinite;
+  animation: shimmer 1.5s ease-in-out infinite;
   border-radius: 0.75rem;
 }
 
-/* Stagger fade-in for lists */
-@keyframes stagger-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
+@media (prefers-reduced-motion: reduce) {
+  .animate-slide-up,
+  .animate-fade-in,
+  .animate-scale-in,
+  .skeleton {
+    animation: none;
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.animate-stagger-in {
-  animation: stagger-in 0.35s ease-out both;
-}
-
-/* Scale-in for modals/cards */
-@keyframes scale-in {
-  from {
-    opacity: 0;
-    transform: scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-.animate-scale-in {
-  animation: scale-in 0.25s ease-out;
 }

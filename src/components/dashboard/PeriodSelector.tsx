@@ -3,9 +3,6 @@
 import {
   format,
   subMonths,
-  startOfWeek,
-  endOfWeek,
-  subWeeks,
   startOfMonth,
   endOfMonth,
   parseISO,
@@ -27,9 +24,8 @@ interface PeriodSelectorProps {
 }
 
 const periodOptions: { value: PeriodType; label: string }[] = [
-  { value: "week", label: "Minggu" },
   { value: "month", label: "Bulan" },
-  { value: "custom", label: "Rentang" },
+  { value: "custom", label: "Rentang Tanggal" },
 ];
 
 export function PeriodSelector({
@@ -44,16 +40,12 @@ export function PeriodSelector({
   const handlePrev = () => {
     if (periodType === "month") {
       onDateChange(subMonths(currentDate, 1));
-    } else if (periodType === "week") {
-      onDateChange(subWeeks(currentDate, 1));
     }
   };
 
   const handleNext = () => {
     if (periodType === "month") {
       onDateChange(subMonths(currentDate, -1));
-    } else if (periodType === "week") {
-      onDateChange(subWeeks(currentDate, -1));
     }
   };
 
@@ -61,28 +53,17 @@ export function PeriodSelector({
     if (periodType === "month") {
       return format(currentDate, "MMMM yyyy", { locale: localeId });
     }
-    if (periodType === "week") {
-      const start = startOfWeek(currentDate, { weekStartsOn: 1 });
-      const end = endOfWeek(currentDate, { weekStartsOn: 1 });
-      return `${format(start, "d MMM", { locale: localeId })} - ${format(end, "d MMM yyyy", { locale: localeId })}`;
-    }
     const a = parseISO(customStart);
     const b = parseISO(customEnd);
-    return `${format(a, "d MMM yyyy", { locale: localeId })} → ${format(b, "d MMM yyyy", { locale: localeId })}`;
+    return `${format(a, "d MMM yyyy", { locale: localeId })} – ${format(b, "d MMM yyyy", { locale: localeId })}`;
   };
 
   const handleTabChange = (next: PeriodType) => {
-    if (next === "custom") {
-      if (periodType === "month") {
-        onCustomRangeChange(
-          format(startOfMonth(currentDate), "yyyy-MM-dd"),
-          format(endOfMonth(currentDate), "yyyy-MM-dd")
-        );
-      } else if (periodType === "week") {
-        const s = startOfWeek(currentDate, { weekStartsOn: 1 });
-        const e = endOfWeek(currentDate, { weekStartsOn: 1 });
-        onCustomRangeChange(format(s, "yyyy-MM-dd"), format(e, "yyyy-MM-dd"));
-      }
+    if (next === "custom" && periodType === "month") {
+      onCustomRangeChange(
+        format(startOfMonth(currentDate), "yyyy-MM-dd"),
+        format(endOfMonth(currentDate), "yyyy-MM-dd")
+      );
     }
     onPeriodTypeChange(next);
   };
@@ -111,16 +92,16 @@ export function PeriodSelector({
 
   return (
     <div className="space-y-3">
-      <div className="flex gap-1 bg-gray-100 rounded-xl p-1">
+      <div className="flex gap-1 bg-surface-subtle rounded-xl p-1">
         {periodOptions.map((opt) => (
           <button
             key={opt.value}
             type="button"
             onClick={() => handleTabChange(opt.value)}
-            className={`flex-1 py-2 px-2 sm:px-3 rounded-lg text-[11px] sm:text-xs font-medium transition-all ${
+            className={`flex-1 py-2 px-3 rounded-lg text-xs font-medium transition-all cursor-pointer ${
               periodType === opt.value
-                ? "bg-white text-[#136f2b] shadow-sm ring-1 ring-[#136f2b]/15"
-                : "text-gray-500 hover:text-gray-700"
+                ? "bg-surface text-foreground shadow-sm ring-1 ring-border"
+                : "text-muted hover:text-foreground"
             }`}
           >
             {opt.label}
@@ -130,50 +111,50 @@ export function PeriodSelector({
 
       {periodType === "custom" ? (
         <div className="space-y-2">
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-[10px] font-medium text-gray-500 mb-1">
+              <label className="block text-[11px] font-medium text-muted mb-1">
                 Dari tanggal
               </label>
               <input
                 type="date"
                 value={customStart}
                 onChange={(e) => setStart(e.target.value)}
-                className="w-full px-2.5 py-2 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary"
+                className="w-full px-2.5 py-2 text-xs bg-surface-subtle/60 border border-border rounded-xl text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
               />
             </div>
             <div>
-              <label className="block text-[10px] font-medium text-gray-500 mb-1">
+              <label className="block text-[11px] font-medium text-muted mb-1">
                 Sampai tanggal
               </label>
               <input
                 type="date"
                 value={customEnd}
                 onChange={(e) => setEnd(e.target.value)}
-                className="w-full px-2.5 py-2 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary"
+                className="w-full px-2.5 py-2 text-xs bg-surface-subtle/60 border border-border rounded-xl text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
               />
             </div>
           </div>
-          <p className="text-[11px] text-gray-400 text-center leading-snug">
-            {getLabel()}
-          </p>
+          <p className="text-[11px] text-muted text-center">{getLabel()}</p>
         </div>
       ) : (
         <div className="flex items-center justify-between">
           <button
             type="button"
             onClick={handlePrev}
-            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+            aria-label="Bulan sebelumnya"
+            className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-subtle transition-colors cursor-pointer"
           >
             <ChevronLeft size={20} />
           </button>
-          <span className="text-sm font-semibold text-gray-800 capitalize text-center px-1">
+          <span className="text-sm font-semibold text-foreground capitalize text-center px-2">
             {getLabel()}
           </span>
           <button
             type="button"
             onClick={handleNext}
-            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+            aria-label="Bulan berikutnya"
+            className="p-1.5 rounded-lg text-muted hover:text-foreground hover:bg-surface-subtle transition-colors cursor-pointer"
           >
             <ChevronRight size={20} />
           </button>

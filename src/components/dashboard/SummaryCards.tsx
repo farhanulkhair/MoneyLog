@@ -1,86 +1,159 @@
 "use client";
 
-import { TrendingDown, ArrowUpRight, ArrowDownLeft } from "lucide-react";
+import Link from "next/link";
+import {
+  Calendar,
+  Eye,
+  EyeOff,
+  PiggyBank,
+  SlidersHorizontal,
+  TrendingDown,
+  Pencil,
+} from "lucide-react";
 import { formatRupiah } from "@/lib/queries";
+import { useHideTotal } from "@/hooks/useHideTotal";
 
 interface SummaryCardsProps {
-  totalSpending: number;
-  incomeMonth: number;
   expenseToday: number;
-  periodLabel: string;
+  dailyLimit: number | null;
+  isOverride: boolean;
+  isWeekend: boolean;
+  dateLabel: string;
+  onEditLimit: () => void;
 }
 
 export function SummaryCards({
-  totalSpending,
-  incomeMonth,
   expenseToday,
-  periodLabel,
+  dailyLimit,
+  isOverride,
+  isWeekend,
+  dateLabel,
+  onEditLimit,
 }: SummaryCardsProps) {
+  const { hidden, toggle } = useHideTotal();
+
+  const hasLimit = dailyLimit !== null;
+  const savingToday = hasLimit ? dailyLimit - expenseToday : null;
+  const isNegative = savingToday !== null && savingToday < 0;
+
   return (
     <div className="space-y-3 w-full min-w-0">
-      {/* Big Hero Card: Total Spending for Selected Period */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#136f2b] to-[#0d4f1e] p-5 md:p-6 text-white shadow-xl shadow-[#136f2b]/15 min-w-0">
-        {/* Soft card decoration shapes */}
-        <div className="absolute right-[-20px] top-[-20px] h-32 w-32 rounded-full bg-white/5 blur-2xl pointer-events-none" />
-        <div className="absolute left-[-30px] bottom-[-30px] h-40 w-40 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
-        
-        <div className="relative z-10 flex flex-col justify-between h-full min-w-0">
-          <div className="flex items-center justify-between gap-2 min-w-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 text-[#FFD300] backdrop-blur-sm shrink-0">
-                <TrendingDown size={15} />
-              </div>
-              <span className="text-xs font-medium opacity-80 uppercase tracking-wider truncate">
-                Total Pengeluaran
-              </span>
-            </div>
-            <span className="text-[10px] bg-white/10 px-2 py-0.5 rounded-full text-white/90 backdrop-blur-sm shrink-0 max-w-[140px] truncate">
-              {periodLabel}
+      {/* Today's Date Bar — clearly readable context above hero, subordinate to main metric */}
+      <div className="flex items-center justify-between gap-2 px-0.5 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-surface border border-border text-primary shrink-0">
+            <Calendar size={14} />
+          </span>
+          <p className="text-sm sm:text-[15px] font-semibold text-foreground capitalize truncate tracking-[-0.01em]">
+            {dateLabel}
+          </p>
+        </div>
+        <span className="text-[11px] font-medium text-muted bg-surface border border-border px-2.5 py-1 rounded-full shrink-0">
+          {isWeekend ? "Weekend" : "Hari Kerja"}
+        </span>
+      </div>
+
+      {/* Hero Card: Total Pengeluaran Hari Ini + Eye Toggle */}
+      <div className="rounded-2xl bg-hero-bg text-hero-fg border border-white/10 p-5 sm:p-6 shadow-sm min-w-0">
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-red-500/20 text-red-300 shrink-0">
+              <TrendingDown size={15} />
+            </span>
+            <span className="text-xs font-medium text-hero-muted truncate text-white">
+              Total Pengeluaran Hari Ini
             </span>
           </div>
 
-          <div className="mt-4 min-w-0">
-            <p className="text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums truncate">
-              {formatRupiah(totalSpending)}
-            </p>
-            <p className="text-[10px] text-white/60 mt-1 truncate">
-              Total pengeluaran untuk {periodLabel.toLowerCase()}
-            </p>
-          </div>
+          <button
+            type="button"
+            onClick={toggle}
+            aria-pressed={hidden}
+            aria-label={
+              hidden
+                ? "Tampilkan nominal pengeluaran"
+                : "Sembunyikan nominal pengeluaran"
+            }
+            title={hidden ? "Tampilkan nominal" : "Sembunyikan nominal"}
+            className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/8 text-hero-muted hover:text-hero-fg hover:bg-white/15 transition-colors cursor-pointer shrink-0"
+          >
+            {hidden ? <EyeOff size={16} /> : <Eye size={16} />}
+          </button>
+        </div>
+
+        <div className="mt-3.5 min-w-0">
+          <p className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] tabular-nums truncate">
+            {hidden ? "Rp ••••••" : formatRupiah(expenseToday)}
+          </p>
         </div>
       </div>
 
-      {/* Grid of Income & Expense sub-cards */}
+      {/* Sub-cards: Saving Hari Ini & Batas Hari Ini */}
       <div className="grid grid-cols-2 gap-3 min-w-0">
-        {/* Monthly Income Card */}
-        <div className="bg-white rounded-2xl p-3.5 border border-gray-100/80 shadow-sm flex flex-col justify-between min-h-[85px] hover:border-emerald-100 hover:shadow-emerald-50/20 hover:shadow-md transition-all duration-300 min-w-0">
+        {/* Saving Hari Ini */}
+        <div className="bg-surface rounded-2xl p-3.5 sm:p-4 border border-border flex flex-col justify-between min-h-[88px] min-w-0">
           <div className="flex items-center justify-between mb-1.5 gap-1 min-w-0">
-            <span className="text-[11px] font-semibold text-gray-400 tracking-wide truncate">
-              Pemasukan Bulan Ini
+            <span className="text-xs font-medium text-muted truncate">
+              Hemat / Saving
             </span>
-            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 shrink-0">
-              <ArrowUpRight size={13} strokeWidth={2.5} />
-            </div>
+            <span
+              className={`flex h-6 w-6 items-center justify-center rounded-lg shrink-0 ${!hasLimit
+                ? "bg-surface-subtle text-muted"
+                : isNegative
+                  ? "bg-danger-soft text-danger"
+                  : "bg-success-soft text-success"
+                }`}
+            >
+              <PiggyBank size={13} />
+            </span>
           </div>
-          <p className="text-base sm:text-lg font-bold text-emerald-600 truncate tabular-nums">
-            {incomeMonth > 0 ? formatRupiah(incomeMonth) : "Rp 0"}
-          </p>
+
+          {hasLimit && savingToday !== null ? (
+            <p
+              className={`text-base sm:text-lg font-bold truncate tabular-nums ${isNegative ? "text-danger" : "text-success"
+                }`}
+            >
+              {savingToday > 0 ? "+" : ""}
+              {formatRupiah(savingToday)}
+            </p>
+          ) : (
+            <Link
+              href="/profil?tab=personalisasi"
+              className="text-xs font-semibold text-primary hover:underline mt-1"
+            >
+              Atur batas di Profil →
+            </Link>
+          )}
         </div>
 
-        {/* Today's Expense Card */}
-        <div className="bg-white rounded-2xl p-3.5 border border-gray-100/80 shadow-sm flex flex-col justify-between min-h-[85px] hover:border-red-100 hover:shadow-red-50/20 hover:shadow-md transition-all duration-300 min-w-0">
-          <div className="flex items-center justify-between mb-1.5 gap-1 min-w-0">
-            <span className="text-[11px] font-semibold text-gray-400 tracking-wide truncate">
-              Pengeluaran Hari Ini
+        {/* Batas Hari Ini (clickable to edit today's limit) */}
+        <button
+          type="button"
+          onClick={onEditLimit}
+          className="bg-surface rounded-2xl p-3.5 sm:p-4 border border-border hover:border-border-strong text-left flex flex-col justify-between min-h-[88px] transition-colors cursor-pointer min-w-0 group"
+        >
+          <div className="flex items-center justify-between mb-1.5 gap-1 w-full min-w-0">
+            <span className="text-xs font-medium text-muted truncate">
+              Batas Hari Ini
             </span>
-            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-red-50 text-red-600 shrink-0">
-              <ArrowDownLeft size={13} strokeWidth={2.5} />
-            </div>
+            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-primary-soft text-primary shrink-0 group-hover:bg-primary/20 transition-colors">
+              {hasLimit ? <Pencil size={12} /> : <SlidersHorizontal size={12} />}
+            </span>
           </div>
-          <p className="text-base sm:text-lg font-bold text-red-600 truncate tabular-nums">
-            {expenseToday > 0 ? formatRupiah(expenseToday) : "Rp 0"}
-          </p>
-        </div>
+
+          <div className="min-w-0 w-full">
+            <p className="text-base sm:text-lg font-bold text-foreground truncate tabular-nums">
+              {hasLimit && dailyLimit !== null
+                ? formatRupiah(dailyLimit)
+                : "Belum diatur"}
+            </p>
+            {hasLimit && (
+              <p className="text-[10px] text-muted mt-0.5 truncate">
+                {isOverride ? "Diubah khusus hari ini" : "Sesuai default · ketuk ubah"}
+              </p>
+            )}
+          </div>
+        </button>
       </div>
     </div>
   );

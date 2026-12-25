@@ -11,7 +11,7 @@ import {
   Target,
 } from "lucide-react";
 
-import { Card, CardHeader, CardTitle } from "@/components/ui/Card";
+import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -96,11 +96,11 @@ export default function AnggaranPage() {
   return (
     <>
       {/* Header */}
-      <header className="bg-white border-b border-gray-100 sticky top-0 z-40">
-        <div className="max-w-3xl mx-auto px-4 md:px-6 py-4 flex items-center justify-between">
+      <header className="bg-surface/95 backdrop-blur-sm border-b border-border sticky top-0 z-40">
+        <div className="max-w-3xl mx-auto px-4 md:px-6 py-3.5 md:py-4 flex items-center justify-between">
           <div>
-            <h1 className="text-lg md:text-xl font-bold text-gray-900">Anggaran</h1>
-            <p className="text-xs md:text-sm text-gray-400">Atur budget per kategori</p>
+            <h1 className="text-base md:text-lg font-bold text-foreground tracking-[-0.01em]">Anggaran</h1>
+            <p className="text-xs text-muted">Atur budget per kategori</p>
           </div>
           <Button
             size="sm"
@@ -119,18 +119,18 @@ export default function AnggaranPage() {
           <div className="flex items-center justify-between">
             <button
               onClick={() => setCurrentMonth((m) => subMonths(m, 1))}
-              className="p-2 rounded-xl hover:bg-gray-100 transition-colors"
+              className="p-2 rounded-xl hover:bg-surface-subtle transition-colors"
             >
-              <ChevronLeft size={18} className="text-gray-500" />
+              <ChevronLeft size={18} className="text-muted" />
             </button>
-            <span className="text-sm font-semibold text-gray-800 capitalize">
+            <span className="text-sm font-semibold text-foreground capitalize">
               {format(currentMonth, "MMMM yyyy", { locale: localeId })}
             </span>
             <button
               onClick={() => setCurrentMonth((m) => addMonths(m, 1))}
-              className="p-2 rounded-xl hover:bg-gray-100 transition-colors"
+              className="p-2 rounded-xl hover:bg-surface-subtle transition-colors"
             >
-              <ChevronRight size={18} className="text-gray-500" />
+              <ChevronRight size={18} className="text-muted" />
             </button>
           </div>
         </Card>
@@ -139,23 +139,23 @@ export default function AnggaranPage() {
         {statuses.length > 0 && (
           <Card>
             <div className="text-center space-y-3">
-              <p className="text-xs font-medium text-gray-400 uppercase tracking-wider">Total Anggaran</p>
-              <p className="text-2xl font-bold text-gray-900">{formatRupiah(totalBudget)}</p>
+              <p className="text-xs font-medium text-muted uppercase tracking-wider">Total Anggaran</p>
+              <p className="text-2xl font-bold text-foreground">{formatRupiah(totalBudget)}</p>
               <div className="flex items-center justify-center gap-6 text-xs">
-                <span className="text-gray-500">
-                  Terpakai: <strong className="text-gray-800">{formatRupiah(totalSpent)}</strong>
+                <span className="text-muted">
+                  Terpakai: <strong className="text-foreground">{formatRupiah(totalSpent)}</strong>
                 </span>
-                <span className="text-gray-500">
-                  Sisa: <strong className={totalBudget - totalSpent >= 0 ? "text-emerald-600" : "text-red-600"}>{formatRupiah(totalBudget - totalSpent)}</strong>
+                <span className="text-muted">
+                  Sisa: <strong className={totalBudget - totalSpent >= 0 ? "text-success" : "text-danger"}>{formatRupiah(totalBudget - totalSpent)}</strong>
                 </span>
               </div>
-              <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
+              <div className="h-2 bg-surface-subtle rounded-full overflow-hidden">
                 <div
-                  className={`h-full rounded-full transition-all duration-500 ${overallPct > 100 ? "bg-red-500" : overallPct >= 80 ? "bg-amber-500" : "bg-primary"}`}
+                  className={`h-full rounded-full transition-all duration-500 ${overallPct > 100 ? "bg-danger-soft0" : overallPct >= 80 ? "bg-amber-500" : "bg-primary"}`}
                   style={{ width: `${Math.min(overallPct, 100)}%` }}
                 />
               </div>
-              <p className="text-[11px] text-gray-400">{overallPct.toFixed(0)}% terpakai</p>
+              <p className="text-[11px] text-muted">{overallPct.toFixed(0)}% terpakai</p>
             </div>
           </Card>
         )}
@@ -176,10 +176,10 @@ export default function AnggaranPage() {
             {statuses.map((s) => {
               const pct = Math.min(s.percentage, 100);
               const barColor = s.isOver
-                ? "bg-red-500"
+                ? "bg-danger-soft0"
                 : s.percentage >= 80
                   ? "bg-amber-500"
-                  : "bg-emerald-500";
+                  : "bg-primary-soft0";
 
               return (
                 <Card key={s.budget.id}>
@@ -192,34 +192,34 @@ export default function AnggaranPage() {
                         {s.budget.categories.icon}
                       </div>
                       <div>
-                        <p className="text-sm font-semibold text-gray-900">
+                        <p className="text-sm font-semibold text-foreground">
                           {s.budget.categories.name}
                         </p>
-                        <p className="text-xs text-gray-400">
+                        <p className="text-xs text-muted">
                           Budget: {formatRupiah(s.budget.amount)}
                         </p>
                       </div>
                     </div>
                     <button
                       onClick={() => handleDelete(s.budget.id)}
-                      className="p-1.5 rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors"
+                      className="p-1.5 rounded-lg text-muted-light hover:text-danger hover:bg-danger-soft transition-colors"
                     >
                       <Trash2 size={14} />
                     </button>
                   </div>
 
                   <div className="space-y-2">
-                    <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
+                    <div className="h-2 bg-surface-subtle rounded-full overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all duration-500 ${barColor}`}
                         style={{ width: `${pct}%` }}
                       />
                     </div>
                     <div className="flex justify-between text-xs">
-                      <span className="text-gray-500">
+                      <span className="text-muted">
                         {formatRupiah(s.spent)} terpakai
                       </span>
-                      <span className={s.isOver ? "text-red-600 font-semibold" : "text-emerald-600"}>
+                      <span className={s.isOver ? "text-danger font-semibold" : "text-success"}>
                         {s.isOver
                           ? `Over ${formatRupiah(Math.abs(s.remaining))}`
                           : `Sisa ${formatRupiah(s.remaining)}`}
@@ -237,7 +237,7 @@ export default function AnggaranPage() {
       <Modal isOpen={showAdd} onClose={() => setShowAdd(false)} title="Tambah Anggaran">
         <form onSubmit={handleSave} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1.5">
+            <label className="block text-xs font-medium text-muted mb-1.5">
               Kategori
             </label>
             <div className="grid grid-cols-3 gap-2">
@@ -248,26 +248,26 @@ export default function AnggaranPage() {
                   onClick={() => setSelectedCat(cat.id)}
                   className={`flex flex-col items-center gap-1 py-2.5 px-2 rounded-xl border-2 transition-all text-center ${
                     selectedCat === cat.id
-                      ? "border-primary bg-emerald-50"
-                      : "border-gray-100 bg-gray-50 hover:border-gray-200"
+                      ? "border-primary bg-primary-soft"
+                      : "border-border bg-surface-subtle/60 hover:border-border"
                   }`}
                 >
                   <span className="text-lg">{cat.icon}</span>
-                  <span className="text-[11px] font-medium text-gray-700 leading-tight">
+                  <span className="text-[11px] font-medium text-foreground leading-tight">
                     {cat.name}
                   </span>
                 </button>
               ))}
             </div>
             {availableCategories.length === 0 && (
-              <p className="text-xs text-gray-400 text-center py-4">
+              <p className="text-xs text-muted text-center py-4">
                 Semua kategori sudah memiliki anggaran
               </p>
             )}
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1.5">
+            <label className="block text-xs font-medium text-muted mb-1.5">
               Budget (ribu Rp)
             </label>
             <input
@@ -276,7 +276,7 @@ export default function AnggaranPage() {
               onChange={(e) => setBudgetAmount(e.target.value)}
               placeholder="contoh: 200 (= Rp200.000)"
               min={1}
-              className="w-full px-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-shadow"
+              className="w-full px-3.5 py-2.5 text-sm bg-surface-subtle/60 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-shadow"
               required
             />
           </div>

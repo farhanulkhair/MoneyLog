@@ -1,28 +1,27 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, useCallback } from "react";
 import {
   Receipt,
   Plus,
   Trash2,
   Check,
-  UserPlus,
   Clock,
   CheckCircle,
-  HelpCircle,
-  X,
-  PlusCircle,
-  Sparkles,
   Edit2,
 } from "lucide-react";
 import { format } from "date-fns";
-import { id, id as localeId } from "date-fns/locale";
+import { id as localeId } from "date-fns/locale";
 
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { HutangSkeleton } from "@/components/ui/Skeleton";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { useToast } from "@/components/ui/Toast";
+import { SyncIndicator } from "@/components/offline/SyncIndicator";
 import {
   getDebtPeople,
   addDebtPerson,
@@ -71,6 +70,9 @@ export default function HutangPage() {
   const [editingDebt, setEditingDebt] = useState<Debt | null>(null);
   const [submittingDebt, setSubmittingDebt] = useState(false);
   const [submittingPerson, setSubmittingPerson] = useState(false);
+
+  const confirm = useConfirm();
+  const toast = useToast();
 
   useEffect(() => {
     setMounted(true);
@@ -151,13 +153,22 @@ export default function HutangPage() {
   };
 
   const handleDeletePerson = async (personId: string) => {
-    if (!confirm("Apakah Anda yakin ingin menghapus nama ini beserta riwayat hutangnya?")) return;
+    const ok = await confirm({
+      title: "Hapus nama & riwayat hutang?",
+      description: "Semua catatan hutang untuk orang ini akan ikut terhapus.",
+      confirmLabel: "Hapus",
+      cancelLabel: "Batal",
+      variant: "danger",
+    });
+    if (!ok) return;
     try {
       await deleteDebtPerson(personId);
       setSelectedPerson(null);
+      toast.success("Data hutang berhasil dihapus.");
       await fetchData();
     } catch (err) {
       console.error(err);
+      toast.error("Gagal menghapus data hutang.");
     }
   };
 
@@ -208,30 +219,47 @@ export default function HutangPage() {
   };
 
   const handleSettleAll = async (personId: string) => {
-    if (!confirm("Apakah Anda yakin ingin melunasi seluruh hutang aktif orang ini?")) return;
+    const ok = await confirm({
+      title: "Lunasi semua hutang aktif?",
+      description: "Seluruh catatan hutang aktif orang ini akan ditandai lunas.",
+      confirmLabel: "Lunasi Semua",
+      cancelLabel: "Batal",
+    });
+    if (!ok) return;
     try {
       await payAllDebtsForPerson(personId);
       if (selectedPerson) {
         const personDebts = await getDebtsByPerson(selectedPerson.id);
         setDebtsMap((prev) => ({ ...prev, [selectedPerson.id]: personDebts }));
       }
+      toast.success("Semua hutang ditandai lunas.");
       await fetchData();
     } catch (err) {
       console.error(err);
+      toast.error("Gagal melunasi hutang.");
     }
   };
 
   const handleDeleteDebtEntry = async (debtId: string) => {
-    if (!confirm("Hapus catatan hutang ini?")) return;
+    const ok = await confirm({
+      title: "Hapus catatan hutang ini?",
+      description: "Catatan yang dihapus tidak dapat dikembalikan.",
+      confirmLabel: "Hapus",
+      cancelLabel: "Batal",
+      variant: "danger",
+    });
+    if (!ok) return;
     try {
       await deleteDebt(debtId);
       if (selectedPerson) {
         const personDebts = await getDebtsByPerson(selectedPerson.id);
         setDebtsMap((prev) => ({ ...prev, [selectedPerson.id]: personDebts }));
       }
+      toast.success("Catatan hutang dihapus.");
       await fetchData();
     } catch (err) {
       console.error(err);
+      toast.error("Gagal menghapus catatan hutang.");
     }
   };
 
@@ -251,26 +279,44 @@ export default function HutangPage() {
   return (
     <>
       {/* Header */}
-      <header className="bg-white border-b border-brand-mint/60 sticky top-0 z-40">
-        <div className="max-w-3xl mx-auto px-4 md:px-6 py-4 flex items-center justify-between">
-          <div>
-            <h1 className="text-lg md:text-xl font-bold text-gray-900">Pencatatan Hutang</h1>
-            <p className="text-xs md:text-sm text-gray-400">Catat hutang teman atau keluarga</p>
+      <header className="bg-surface/95 backdrop-blur-sm border-b border-border sticky top-0 z-40">
+        <div className="max-w-3xl mx-auto px-4 md:px-6 py-3.5 md:py-4 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-base md:text-lg font-bold text-foreground tracking-[-0.01em] truncate">
+              Pencatatan Hutang
+            </h1>
+            <p className="text-xs text-muted truncate">
+              Catat hutang teman atau keluarga
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <SyncIndicator />
+            <div className="flex items-center gap-0.5 p-0.5 bg-surface-subtle rounded-lg border border-border text-xs font-medium">
+              <span className="px-2.5 py-1 rounded-md bg-surface text-foreground shadow-xs">
+                Hutang
+              </span>
+              <Link
+                href="/split-bill"
+                className="px-2.5 py-1 rounded-md text-muted hover:text-foreground transition-colors"
+              >
+                Split
+              </Link>
+            </div>
           </div>
         </div>
       </header>
 
       <div className="max-w-3xl mx-auto px-4 md:px-6 py-5 space-y-5">
         {/* Navigation Tabs */}
-        <div className="flex gap-1 p-1 bg-gray-100 rounded-xl" role="tablist" aria-label="Tab Hutang">
+        <div className="flex gap-1 p-1 bg-surface-subtle rounded-xl" role="tablist" aria-label="Tab Hutang">
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === "active"}
             onClick={() => setActiveTab("active")}
             className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-sm font-medium transition-all cursor-pointer ${activeTab === "active"
-              ? "bg-white text-gray-900 shadow-sm ring-1 ring-black/5"
-              : "text-gray-500 hover:text-gray-700"
+              ? "bg-surface text-foreground shadow-sm ring-1 ring-border"
+              : "text-muted hover:text-foreground"
               }`}
           >
             <Clock size={16} className="shrink-0 opacity-70" />
@@ -282,8 +328,8 @@ export default function HutangPage() {
             aria-selected={activeTab === "completed"}
             onClick={() => setActiveTab("completed")}
             className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-sm font-medium transition-all cursor-pointer ${activeTab === "completed"
-              ? "bg-white text-gray-900 shadow-sm ring-1 ring-black/5"
-              : "text-gray-500 hover:text-gray-700"
+              ? "bg-surface text-foreground shadow-sm ring-1 ring-border"
+              : "text-muted hover:text-foreground"
               }`}
           >
             <CheckCircle size={16} className="shrink-0 opacity-70" />
@@ -316,7 +362,7 @@ export default function HutangPage() {
                 <Card
                   key={p.id}
                   padding={false}
-                  className="hover:border-emerald-200 hover:shadow-md hover:shadow-emerald-50/10 transition-all duration-300 overflow-hidden flex flex-col justify-between"
+                  className="hover:border-border-strong hover:shadow-md hover:shadow-emerald-50/10 transition-all duration-300 overflow-hidden flex flex-col justify-between"
                 >
                   <div
                     role="button"
@@ -332,11 +378,11 @@ export default function HutangPage() {
                   >
                     {/* Kiri: Nama & Jumlah Item Hutang */}
                     <div className="flex flex-col gap-2 min-w-0 pr-2 h-full justify-between">
-                      <h3 className="text-base md:text-lg font-bold text-gray-900 truncate" title={p.name}>
+                      <h3 className="text-base md:text-lg font-bold text-foreground truncate" title={p.name}>
                         {p.name}
                       </h3>
                       <div>
-                        <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${hasActiveDebts ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"
+                        <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${hasActiveDebts ? "bg-danger-soft text-danger" : "bg-primary-soft text-success"
                           }`}>
                           {hasActiveDebts ? `${p.activeDebts.length} hutang` : "Lunas"}
                         </span>
@@ -361,12 +407,12 @@ export default function HutangPage() {
                       )}
 
                       <div className="flex flex-col items-end">
-                        <span className="text-[9px] uppercase font-bold text-gray-400 tracking-wider">
+                        <span className="text-[9px] uppercase font-bold text-muted tracking-wider">
                           {activeTab === "active" ? "Total Hutang" : "Total Lunas"}
                         </span>
                         <p className={`text-base md:text-lg font-extrabold tabular-nums leading-none mt-1 ${activeTab === "active"
-                            ? (hasActiveDebts ? "text-red-500" : "text-gray-500")
-                            : "text-emerald-600"
+                            ? (hasActiveDebts ? "text-danger" : "text-muted")
+                            : "text-success"
                           }`}>
                           {formatRupiah(displayAmount)}
                         </p>
@@ -384,7 +430,7 @@ export default function HutangPage() {
       <Modal isOpen={showAddPerson} onClose={() => setShowAddPerson(false)} title="Tambah Nama Orang">
         <form onSubmit={handleAddPerson} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1.5">
+            <label className="block text-xs font-medium text-muted mb-1.5">
               Nama Lengkap/Panggilan
             </label>
             <input
@@ -392,7 +438,7 @@ export default function HutangPage() {
               value={newPersonName}
               onChange={(e) => setNewPersonName(e.target.value)}
               placeholder="contoh: Jacob, Farhan"
-              className="w-full px-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-shadow"
+              className="w-full px-3.5 py-2.5 text-sm bg-surface-subtle/60 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-shadow"
               required
               autoFocus
             />
@@ -417,12 +463,12 @@ export default function HutangPage() {
         {selectedDetails && (
           <div className="space-y-5">
             {/* Header info */}
-            <div className="flex items-center justify-between p-4 bg-gray-50 rounded-2xl border border-gray-100">
+            <div className="flex items-center justify-between p-4 bg-surface-subtle/60 rounded-2xl border border-border">
               <div>
-                <p className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">
+                <p className="text-[10px] uppercase font-bold text-muted tracking-wider">
                   Total Hutang
                 </p>
-                <p className="text-xl font-extrabold text-red-500 tabular-nums">
+                <p className="text-xl font-extrabold text-danger tabular-nums">
                   {formatRupiah(selectedDetails.totalActive)}
                 </p>
               </div>
@@ -430,13 +476,13 @@ export default function HutangPage() {
 
             {/* List of Debts */}
             <div className="space-y-2">
-              <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider px-1">
+              <h4 className="text-xs font-bold text-muted uppercase tracking-wider px-1">
                 Daftar Catatan Hutang
               </h4>
 
               {selectedDetails.debts.length === 0 ? (
-                <div className="text-center py-6 border border-dashed border-gray-200 rounded-2xl">
-                  <p className="text-xs text-gray-400">Belum ada catatan hutang untuk orang ini.</p>
+                <div className="text-center py-6 border border-dashed border-border rounded-2xl">
+                  <p className="text-xs text-muted">Belum ada catatan hutang untuk orang ini.</p>
                 </div>
               ) : (
                 <div className="space-y-2 max-h-[200px] overflow-y-auto pr-1">
@@ -444,8 +490,8 @@ export default function HutangPage() {
                     <div
                       key={debt.id}
                       className={`flex items-center justify-between p-3.5 rounded-xl border transition-all duration-300 ${debt.is_paid
-                        ? "bg-emerald-50/20 border-emerald-100/50 opacity-75"
-                        : "bg-white border-gray-100 shadow-sm"
+                        ? "bg-primary-soft/50 border-primary/20 opacity-75"
+                        : "bg-surface border-border shadow-sm"
                         }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
@@ -453,8 +499,8 @@ export default function HutangPage() {
                           type="button"
                           onClick={() => handleSettleItem(debt.id, debt.is_paid)}
                           className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-colors cursor-pointer shrink-0 ${debt.is_paid
-                            ? "bg-emerald-500 border-emerald-500 text-white"
-                            : "border-gray-300 hover:border-emerald-500"
+                            ? "bg-primary-soft0 border-emerald-500 text-white"
+                            : "border-border-strong hover:border-emerald-500"
                             }`}
                           aria-label={debt.is_paid ? "Tandai belum lunas" : "Tandai sudah lunas"}
                         >
@@ -462,11 +508,11 @@ export default function HutangPage() {
                         </button>
 
                         <div className="min-w-0">
-                          <p className={`text-sm font-semibold text-gray-900 truncate leading-tight ${debt.is_paid ? "line-through text-gray-400" : ""
+                          <p className={`text-sm font-semibold text-foreground truncate leading-tight ${debt.is_paid ? "line-through text-muted" : ""
                             }`}>
                             {debt.description}
                           </p>
-                          <p className="text-[10px] text-gray-400 mt-0.5">
+                          <p className="text-[10px] text-muted mt-0.5">
                             {format(new Date(debt.created_at), "d MMMM yyyy HH:mm", {
                               locale: localeId,
                             })}
@@ -475,7 +521,7 @@ export default function HutangPage() {
                       </div>
 
                       <div className="flex items-center gap-2.5 shrink-0">
-                        <span className={`text-sm font-bold tabular-nums ${debt.is_paid ? "text-emerald-600 line-through" : "text-red-500"
+                        <span className={`text-sm font-bold tabular-nums ${debt.is_paid ? "text-success line-through" : "text-danger"
                           }`}>
                           {formatRupiah(debt.amount)}
                         </span>
@@ -496,7 +542,7 @@ export default function HutangPage() {
                         <button
                           type="button"
                           onClick={() => handleDeleteDebtEntry(debt.id)}
-                          className="p-1 rounded-lg text-red-500 hover:text-red-600transition-colors cursor-pointer"
+                          className="p-1 rounded-lg text-danger hover:text-dangertransition-colors cursor-pointer"
                           aria-label="Hapus catatan"
                         >
                           <Trash2 size={13} />
@@ -509,9 +555,9 @@ export default function HutangPage() {
             </div>
 
             {/* Add new Debt Form or Edit Form */}
-            <form onSubmit={handleSaveDebtEntry} className="p-4 bg-gray-50/50 border border-gray-100 rounded-2xl space-y-3">
+            <form onSubmit={handleSaveDebtEntry} className="p-4 bg-surface-subtle/50 border border-border rounded-2xl space-y-3">
               <div className="flex items-center justify-between">
-                <h4 className="text-xs font-bold text-gray-500 flex items-center gap-1.5">
+                <h4 className="text-xs font-bold text-muted flex items-center gap-1.5">
                   {editingDebt ? "Edit Catatan Hutang" : "Tambah Nominal Hutang Baru"}
                 </h4>
                 {editingDebt && (
@@ -522,7 +568,7 @@ export default function HutangPage() {
                       setDebtDesc("");
                       setDebtAmount("");
                     }}
-                    className="text-[10px] font-semibold text-gray-400 hover:text-red-500 transition-colors"
+                    className="text-[10px] font-semibold text-muted hover:text-danger transition-colors"
                   >
                     Batal Edit
                   </button>
@@ -531,7 +577,7 @@ export default function HutangPage() {
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[10px] font-medium text-gray-500 mb-1">
+                  <label className="block text-[10px] font-medium text-muted mb-1">
                     Detail Hutang
                   </label>
                   <input
@@ -539,12 +585,12 @@ export default function HutangPage() {
                     value={debtDesc}
                     onChange={(e) => setDebtDesc(e.target.value)}
                     placeholder="contoh: Beli kado, Makan"
-                    className="w-full px-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-shadow"
+                    className="w-full px-3 py-2 text-xs bg-surface border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-shadow"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-medium text-gray-500 mb-1">
+                  <label className="block text-[10px] font-medium text-muted mb-1">
                     Nominal (ribu Rp)
                   </label>
                   <input
@@ -553,7 +599,7 @@ export default function HutangPage() {
                     onChange={(e) => setDebtAmount(e.target.value)}
                     placeholder="contoh: 50 (= Rp50.000)"
                     min={1}
-                    className="w-full px-3 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-shadow"
+                    className="w-full px-3 py-2 text-xs bg-surface border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-shadow"
                     required
                   />
                 </div>
@@ -565,7 +611,7 @@ export default function HutangPage() {
               </Button>
             </form>
 
-            <div className="border-t border-gray-100 pt-4 flex justify-between">
+            <div className="border-t border-border pt-4 flex justify-between">
               <Button
                 variant="danger"
                 size="sm"

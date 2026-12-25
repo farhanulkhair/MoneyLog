@@ -1,20 +1,15 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState, useCallback, useMemo } from "react";
-import {
-  startOfMonth,
-  endOfMonth,
-  startOfWeek,
-  endOfWeek,
-  format,
-  parseISO,
-} from "date-fns";
+import Link from "next/link";
+import { format } from "date-fns";
 import { id as localeId } from "date-fns/locale";
-import { Plus, Wallet, FileDown } from "lucide-react";
+import { Plus, Wallet, BarChart3 } from "lucide-react";
 
 import { Card, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { PeriodSelector } from "@/components/dashboard/PeriodSelector";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { useToast } from "@/components/ui/Toast";
 import { SpendingDonutChart } from "@/components/dashboard/SpendingDonutChart";
 import { CategoryList } from "@/components/dashboard/CategoryList";
 import { TransactionList } from "@/components/dashboard/TransactionList";
@@ -22,26 +17,36 @@ import { SummaryCards } from "@/components/dashboard/SummaryCards";
 import { AddExpenseModal } from "@/components/dashboard/AddExpenseModal";
 import { AddTransferModal } from "@/components/dashboard/AddTransferModal";
 import { EditExpenseModal } from "@/components/dashboard/EditExpenseModal";
-import { InsightsPanel } from "@/components/dashboard/InsightsPanel";
-import { BudgetProgress } from "@/components/dashboard/BudgetProgress";
 import { QuickAddSheet } from "@/components/dashboard/QuickAddSheet";
 import { CategoryExpensesModal } from "@/components/dashboard/CategoryExpensesModal";
-import { DashboardChartSkeleton, DashboardTransactionSkeleton } from "@/components/ui/Skeleton";
+import { DailyLimitPrompt } from "@/components/limits/DailyLimitPrompt";
+import { EditDailyLimitModal } from "@/components/limits/EditDailyLimitModal";
+import { SyncIndicator } from "@/components/offline/SyncIndicator";
+import {
+  DashboardChartSkeleton,
+  DashboardTransactionSkeleton,
+} from "@/components/ui/Skeleton";
 
 import {
   getCategories,
   getTransfers,
   getExpensesByDateRange,
+  getDailyLimitSettings,
+  getDailyLimitsByDateRange,
+  saveDailyLimitOverride,
   calculateCategorySummaries,
   addExpense,
   addTransfer,
   deleteExpense,
   updateExpense,
-  generateInsights,
-  getBudgetStatuses,
-  getAllTimeExpenseSum,
 } from "@/lib/queries";
-import { generateExpenseReport } from "@/lib/pdf";
+import {
+  getDefaultLimitForDate,
+  isWeekendDate,
+  resolveLimitForDate,
+  sortSettingsAsc,
+  toLocalDateString,
+} from "@/lib/limits";
 import { createClient } from "@/lib/supabase/client";
 
 import type {
@@ -49,49 +54,53 @@ import type {
   Transfer,
   ExpenseWithCategory,
   CategorySummary,
-  PeriodType,
-  SpendingInsight,
-  BudgetStatus,
+  DailyLimitSetting,
+  DailyLimitOverride,
 } from "@/lib/types";
 
 export function DashboardContent() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [transfers, setTransfers] = useState<Transfer[]>([]);
-  const [expenses, setExpenses] = useState<ExpenseWithCategory[]>([]);
+  const [todayExpenses, setTodayExpenses] = useState<ExpenseWithCategory[]>([]);
   const [summaries, setSummaries] = useState<CategorySummary[]>([]);
-  const [insights, setInsights] = useState<SpendingInsight[]>([]);
-  const [budgetStatuses, setBudgetStatuses] = useState<BudgetStatus[]>([]);
+  const [limitSettings, setLimitSettings] = useState<DailyLimitSetting[]>([]);
+  const [todayOverrides, setTodayOverrides] = useState<DailyLimitOverride[]>([]);
   const [userName, setUserName] = useState("");
-  const [todayExpense, setTodayExpense] = useState(0);
-  const [allTimeExpense, setAllTimeExpense] = useState(0);
-  const [activeCategoryIndex, setActiveCategoryIndex] = useState<number | null>(null);
-
-  const [periodType, setPeriodType] = useState<PeriodType>("month");
-  const [currentDate, setCurrentDate] = useState(() => new Date());
-  const [dateRange, setDateRange] = useState({ start: "", end: "" });
-  const [customStart, setCustomStart] = useState(() =>
-    format(startOfMonth(new Date()), "yyyy-MM-dd")
-  );
-  const [customEnd, setCustomEnd] = useState(() =>
-    format(endOfMonth(new Date()), "yyyy-MM-dd")
+  const [activeCategoryIndex, setActiveCategoryIndex] = useState<number | null>(
+    null
   );
 
   const [showQuickAdd, setShowQuickAdd] = useState(false);
   const [showAddExpense, setShowAddExpense] = useState(false);
   const [showAddTransfer, setShowAddTransfer] = useState(false);
-  const [editingExpense, setEditingExpense] = useState<ExpenseWithCategory | null>(null);
+  const [showEditLimit, setShowEditLimit] = useState(false);
+  const [showDailyPrompt, setShowDailyPrompt] = useState(false);
+  const [editingExpense, setEditingExpense] =
+    useState<ExpenseWithCategory | null>(null);
   const [loading, setLoading] = useState(true);
-  const [insightsLoading, setInsightsLoading] = useState(false);
   const [categoryDetailSummary, setCategoryDetailSummary] =
     useState<CategorySummary | null>(null);
 
+  const confirm = useConfirm();
+  const toast = useToast();
+
+  const todayStr = useMemo(() => toLocalDateString(new Date()), []);
+  const todayLabel = useMemo(
+    () => format(new Date(), "EEEE, d MMMM yyyy", { locale: localeId }),
+    []
+  );
+
   useEffect(() => {
     const supabase = createClient();
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (user) {
-        setUserName(user.user_metadata?.full_name ?? user.email ?? "");
-      }
-    });
+    supabase.auth
+      .getSession()
+      .then(({ data: { session } }) => {
+        const u = session?.user;
+        if (u) {
+          setUserName(u.user_metadata?.full_name ?? u.email ?? "");
+        }
+      })
+      .catch(() => { });
   }, []);
 
   useEffect(() => {
@@ -108,72 +117,58 @@ export function DashboardContent() {
     };
   }, []);
 
-  const computeDateRange = useCallback(() => {
-    if (periodType === "custom") {
-      return { start: customStart, end: customEnd };
-    }
-    let start: Date;
-    let end: Date;
-    if (periodType === "month") {
-      start = startOfMonth(currentDate);
-      end = endOfMonth(currentDate);
-    } else {
-      start = startOfWeek(currentDate, { weekStartsOn: 1 });
-      end = endOfWeek(currentDate, { weekStartsOn: 1 });
-    }
-    return {
-      start: format(start, "yyyy-MM-dd"),
-      end: format(end, "yyyy-MM-dd"),
-    };
-  }, [periodType, currentDate, customStart, customEnd]);
-
-  const insightReferenceDate = useMemo(
-    () => (periodType === "custom" ? parseISO(customEnd) : currentDate),
-    [periodType, customEnd, currentDate]
-  );
-
   const fetchData = useCallback(async () => {
-    setLoading(true);
     setActiveCategoryIndex(null);
     try {
-      const range = computeDateRange();
-      setDateRange(range);
-      const todayStr = format(new Date(), "yyyy-MM-dd");
-      const [cats, trans, exps, todayExps, allTimeExpSum] = await Promise.all([
+      const [cats, trans, exps, settings, overrides] = await Promise.all([
         getCategories(),
         getTransfers(),
-        getExpensesByDateRange(range.start, range.end),
         getExpensesByDateRange(todayStr, todayStr),
-        getAllTimeExpenseSum(),
+        getDailyLimitSettings(),
+        getDailyLimitsByDateRange(todayStr, todayStr),
       ]);
       setCategories(cats);
       setTransfers(trans);
-      setExpenses(exps);
-      setTodayExpense(todayExps.reduce((sum, e) => sum + e.amount, 0));
-      setAllTimeExpense(allTimeExpSum);
-      const sums = calculateCategorySummaries(exps, cats);
-      setSummaries(sums);
+      setTodayExpenses(exps);
+      setSummaries(calculateCategorySummaries(exps, cats));
+      setLimitSettings(settings);
+      setTodayOverrides(overrides);
 
-      setInsightsLoading(true);
-      Promise.all([
-        generateInsights(insightReferenceDate, exps, cats),
-        getBudgetStatuses(insightReferenceDate),
-      ])
-        .then(([ins, budgets]) => {
-          setInsights(ins);
-          setBudgetStatuses(budgets);
-        })
-        .catch(() => {})
-        .finally(() => setInsightsLoading(false));
+      // Show daily confirmation popup once per day if default exists & today not confirmed
+      const defaultLimit = getDefaultLimitForDate(
+        todayStr,
+        sortSettingsAsc(settings)
+      );
+      const hasTodayOverride = overrides.some((o) => o.limit_date === todayStr);
+      const promptKey = `moneylog:limit-prompt:${todayStr}`;
+      let alreadyDismissed = false;
+      try {
+        alreadyDismissed = localStorage.getItem(promptKey) === "1";
+      } catch {
+        alreadyDismissed = false;
+      }
+
+      if (defaultLimit !== null && !hasTodayOverride && !alreadyDismissed) {
+        setShowDailyPrompt(true);
+      }
     } catch (err) {
-      console.error("Error fetching data:", err);
+      console.error("Error fetching today dashboard data:", err);
     } finally {
       setLoading(false);
     }
-  }, [computeDateRange, insightReferenceDate]);
+  }, [todayStr]);
 
   useEffect(() => {
     void fetchData();
+  }, [fetchData]);
+
+  // Silent refresh after offline outbox completes syncing
+  useEffect(() => {
+    const onSynced = () => {
+      void fetchData();
+    };
+    window.addEventListener("moneylog:synced", onSynced);
+    return () => window.removeEventListener("moneylog:synced", onSynced);
   }, [fetchData]);
 
   const handleAddExpense = async (data: {
@@ -184,6 +179,7 @@ export function DashboardContent() {
     transfer_id: string | null;
   }) => {
     await addExpense(data);
+    toast.success("Pengeluaran dicatat.");
     await fetchData();
   };
 
@@ -193,6 +189,7 @@ export function DashboardContent() {
     notes?: string;
   }) => {
     await addTransfer(data);
+    toast.success("Uang masuk dicatat.");
     await fetchData();
   };
 
@@ -207,219 +204,206 @@ export function DashboardContent() {
     }
   ) => {
     await updateExpense(id, data);
+    toast.success("Pengeluaran diperbarui.");
     await fetchData();
   };
 
   const handleDeleteExpense = async (id: string) => {
+    const ok = await confirm({
+      title: "Hapus pengeluaran ini?",
+      description: "Transaksi yang dihapus tidak dapat dikembalikan.",
+      confirmLabel: "Hapus",
+      cancelLabel: "Batal",
+      variant: "danger",
+    });
+    if (!ok) return;
     await deleteExpense(id);
+    toast.success("Pengeluaran dihapus.");
     await fetchData();
   };
 
-  const handleExportPDF = () => {
-    let periodLabel: string;
-    if (periodType === "month") {
-      periodLabel = format(currentDate, "MMMM yyyy", { locale: localeId });
-    } else if (periodType === "week") {
-      periodLabel = `${format(startOfWeek(currentDate, { weekStartsOn: 1 }), "d MMM", { locale: localeId })} - ${format(endOfWeek(currentDate, { weekStartsOn: 1 }), "d MMM yyyy", { locale: localeId })}`;
-    } else {
-      periodLabel = `${format(parseISO(customStart), "d MMM yyyy", { locale: localeId })} â€“ ${format(parseISO(customEnd), "d MMM yyyy", { locale: localeId })}`;
-    }
-
-    generateExpenseReport({
-      expenses,
-      summaries,
-      totalSpending,
-      periodLabel,
-      userName: userName || "Pengguna",
+  const handleConfirmDailyLimit = async (amount: number) => {
+    await saveDailyLimitOverride({
+      limit_date: todayStr,
+      amount,
+      confirmed: true,
     });
+    try {
+      localStorage.setItem(`moneylog:limit-prompt:${todayStr}`, "1");
+    } catch {
+      // ignore
+    }
+    setShowDailyPrompt(false);
+    toast.success("Batas pengeluaran hari ini dikonfirmasi.");
+    await fetchData();
   };
 
-  const totalSpending = expenses.reduce((sum, e) => sum + e.amount, 0);
-  const totalAllTimeTransfers = transfers.reduce((sum, t) => sum + t.amount, 0);
-  const totalBalance = totalAllTimeTransfers - allTimeExpense;
+  const handleDismissDailyPrompt = () => {
+    try {
+      localStorage.setItem(`moneylog:limit-prompt:${todayStr}`, "1");
+    } catch {
+      // ignore
+    }
+    setShowDailyPrompt(false);
+  };
 
-  const nowForIncome = new Date();
-  const startOfThisMonthStr = format(startOfMonth(nowForIncome), "yyyy-MM-dd");
-  const endOfThisMonthStr = format(endOfMonth(nowForIncome), "yyyy-MM-dd");
+  const handleSaveEditedLimit = async (dateStr: string, amount: number) => {
+    await saveDailyLimitOverride({
+      limit_date: dateStr,
+      amount,
+      confirmed: true,
+    });
+    try {
+      localStorage.setItem(`moneylog:limit-prompt:${dateStr}`, "1");
+    } catch {
+      // ignore
+    }
+    toast.success("Batas hari ini diperbarui.");
+    await fetchData();
+  };
 
-  const incomeMonth = transfers
-    .filter(
-      (t) =>
-        t.transfer_date >= startOfThisMonthStr &&
-        t.transfer_date <= endOfThisMonthStr
-    )
-    .reduce((sum, t) => sum + t.amount, 0);
+  const expenseToday = todayExpenses.reduce((sum, e) => sum + e.amount, 0);
+  const { limit: todayLimit, isOverride: isTodayOverride } = useMemo(
+    () => resolveLimitForDate(todayStr, limitSettings, todayOverrides),
+    [todayStr, limitSettings, todayOverrides]
+  );
+
+  const defaultTodayAmount = useMemo(
+    () =>
+      getDefaultLimitForDate(todayStr, sortSettingsAsc(limitSettings)) ?? 0,
+    [todayStr, limitSettings]
+  );
 
   const maxCategoryTotal =
     summaries.length > 0 ? Math.max(...summaries.map((s) => s.total)) : 0;
 
   const categoryDetailExpenses = useMemo(() => {
     if (!categoryDetailSummary) return [];
-    return expenses.filter(
+    return todayExpenses.filter(
       (e) => e.category_id === categoryDetailSummary.category.id
     );
-  }, [expenses, categoryDetailSummary]);
-
-  const periodLabel = useMemo(() => {
-    if (periodType === "month") {
-      return format(currentDate, "MMMM yyyy", { locale: localeId });
-    } else if (periodType === "week") {
-      const start = startOfWeek(currentDate, { weekStartsOn: 1 });
-      const end = endOfWeek(currentDate, { weekStartsOn: 1 });
-      return `${format(start, "d MMM", { locale: localeId })} - ${format(end, "d MMM yyyy", { locale: localeId })}`;
-    } else {
-      return `${format(parseISO(customStart), "d MMM", { locale: localeId })} - ${format(parseISO(customEnd), "d MMM yyyy", { locale: localeId })}`;
-    }
-  }, [periodType, currentDate, customStart, customEnd]);
+  }, [todayExpenses, categoryDetailSummary]);
 
   return (
     <>
       {/* Mobile Header */}
-      <header className="md:hidden bg-white border-b border-brand-mint/60 sticky top-0 z-40">
-        <div className="max-w-lg mx-auto px-4 py-3.5 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 bg-[#136f2b] rounded-xl flex items-center justify-center shadow-sm shadow-[#136f2b]/25">
-              <Wallet size={16} className="text-white" />
+      <header className="md:hidden bg-surface/95 backdrop-blur-sm border-b border-border sticky top-0 z-40">
+        <div className="max-w-lg mx-auto px-4 py-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 bg-primary text-primary-foreground rounded-xl flex items-center justify-center shrink-0">
+              <Wallet size={16} />
             </div>
-            <div>
-              <h1 className="text-base font-bold text-gray-900 leading-tight">
+            <div className="min-w-0">
+              <h1 className="text-base font-bold text-foreground leading-tight tracking-[-0.01em] truncate">
                 MoneyLog
               </h1>
               {userName && (
-                <p className="text-[11px] text-gray-400 leading-tight">
-                  Halo, {userName.split(" ")[0]}!
+                <p className="text-[11px] text-muted leading-tight truncate">
+                  Halo, {userName.split(" ")[0]}
                 </p>
               )}
             </div>
           </div>
-          <div className="flex items-center gap-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleExportPDF}
-              disabled={expenses.length === 0}
-              title="Export PDF"
+
+          <div className="flex items-center gap-2 shrink-0">
+            <SyncIndicator />
+            <Link
+              href="/laporan"
+              className="p-2 rounded-xl text-muted hover:text-foreground hover:bg-surface-subtle transition-colors"
+              aria-label="Buka Laporan"
+              title="Laporan Bulanan & Rentang"
             >
-              <FileDown size={16} />
-            </Button>
+              <BarChart3 size={18} />
+            </Link>
           </div>
         </div>
       </header>
 
       {/* Desktop Header */}
-      <header className="hidden md:block bg-white border-b border-brand-mint/60 sticky top-0 z-40">
-        <div className="max-w-3xl mx-auto px-6 py-4 flex items-center justify-between">
-          <div>
-            <h1 className="text-xl font-bold text-gray-900">Beranda</h1>
-            {userName && (
-              <p className="text-sm text-gray-400">
-                Selamat datang, {userName}!
-              </p>
-            )}
+      <header className="hidden md:block bg-surface/95 backdrop-blur-sm border-b border-border sticky top-0 z-40">
+        <div className="max-w-4xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="text-lg font-bold text-foreground tracking-[-0.01em]">
+              Beranda · Hari Ini
+            </h1>
+            <p className="text-xs text-muted capitalize mt-0.5">
+              {todayLabel}
+              {userName ? ` · ${userName}` : ""}
+            </p>
           </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleExportPDF}
-              disabled={expenses.length === 0}
-            >
-              <FileDown size={16} />
-              Export PDF
-            </Button>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <SyncIndicator />
             <Button size="sm" onClick={() => setShowQuickAdd(true)}>
-              <Plus size={14} />
+              <Plus size={15} />
               Tambah
             </Button>
           </div>
         </div>
       </header>
 
-      <div className="max-w-3xl mx-auto px-4 md:px-6 py-4 space-y-4">
-        {/* Period Selector */}
-        <Card>
-          <PeriodSelector
-            periodType={periodType}
-            onPeriodTypeChange={setPeriodType}
-            currentDate={currentDate}
-            onDateChange={setCurrentDate}
-            customStart={customStart}
-            customEnd={customEnd}
-            onCustomRangeChange={(start, end) => {
-              setCustomStart(start);
-              setCustomEnd(end);
-            }}
-          />
-        </Card>
-
-        {/* Summary Cards */}
+      <div className="max-w-4xl mx-auto px-4 md:px-6 py-4 sm:py-5 space-y-4">
         <SummaryCards
-          totalSpending={totalSpending}
-          incomeMonth={incomeMonth}
-          expenseToday={todayExpense}
-          periodLabel={periodLabel}
+          expenseToday={expenseToday}
+          dailyLimit={todayLimit}
+          isOverride={isTodayOverride}
+          isWeekend={isWeekendDate(todayStr)}
+          dateLabel={todayLabel}
+          onEditLimit={() => setShowEditLimit(true)}
         />
 
-        {/* Desktop: two-column layout â€” visualisasi utama */}
-        <div className="grid md:grid-cols-2 gap-4 md:gap-5 min-w-0">
-          {/* Donut Chart + Categories */}
-          <div className="space-y-4 md:space-y-5 min-w-0">
-            <Card>
-              <CardHeader>
-                <CardTitle>Pengeluaran</CardTitle>
-              </CardHeader>
-              {loading ? (
-                <DashboardChartSkeleton />
-              ) : (
-                <>
-                  <SpendingDonutChart
-                    summaries={summaries}
-                    totalSpending={totalSpending}
-                    activeIndex={activeCategoryIndex}
-                    onActiveIndexChange={setActiveCategoryIndex}
-                    onViewDetails={setCategoryDetailSummary}
-                  />
-                  <p className="text-[11px] text-gray-400 mt-4 mb-2 px-0.5">
-                    Ketuk salah satu kategori untuk melihat riwayat transaksi di periode ini.
-                  </p>
-                  <div className="mt-1">
-                    <CategoryList
-                      summaries={summaries}
-                      maxTotal={maxCategoryTotal}
-                      activeIndex={activeCategoryIndex}
-                      onActiveIndexChange={setActiveCategoryIndex}
-                      onCategoryClick={setCategoryDetailSummary}
-                    />
-                  </div>
-                </>
-              )}
-            </Card>
-
-            {/* Budget Progress */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Anggaran</CardTitle>
-              </CardHeader>
-              <BudgetProgress statuses={budgetStatuses} />
-            </Card>
-
-            <InsightsPanel insights={insights} loading={insightsLoading} />
-          </div>
-
-          {/* Transactions */}
+        <div className="grid md:grid-cols-2 gap-4 min-w-0">
+          {/* Donut Chart + Categories Today */}
           <Card>
             <CardHeader>
-              <CardTitle>Riwayat Transaksi</CardTitle>
-              <span className="text-xs text-gray-400 tabular-nums">
-                {expenses.length} transaksi
+              <CardTitle>Pengeluaran Hari Ini</CardTitle>
+              <span className="text-xs text-muted tabular-nums">
+                {summaries.length} kategori
               </span>
             </CardHeader>
-            <div className="max-h-[600px] overflow-y-auto overflow-x-hidden px-0.5">
+            {loading ? (
+              <DashboardChartSkeleton />
+            ) : (
+              <>
+                <SpendingDonutChart
+                  summaries={summaries}
+                  totalSpending={expenseToday}
+                  activeIndex={activeCategoryIndex}
+                  onActiveIndexChange={setActiveCategoryIndex}
+                  onViewDetails={setCategoryDetailSummary}
+                />
+                {summaries.length > 0 && (
+                  <p className="text-[11px] text-muted mt-3 mb-2 px-0.5">
+                    Ketuk kategori untuk melihat riwayat hari ini.
+                  </p>
+                )}
+                <div className="mt-1">
+                  <CategoryList
+                    summaries={summaries}
+                    maxTotal={maxCategoryTotal}
+                    activeIndex={activeCategoryIndex}
+                    onActiveIndexChange={setActiveCategoryIndex}
+                    onCategoryClick={setCategoryDetailSummary}
+                  />
+                </div>
+              </>
+            )}
+          </Card>
+
+          {/* Today's Transactions */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Riwayat Hari Ini</CardTitle>
+              <span className="text-xs text-muted tabular-nums">
+                {todayExpenses.length} transaksi
+              </span>
+            </CardHeader>
+            <div className="max-h-[540px] overflow-y-auto overflow-x-hidden px-0.5">
               {loading ? (
                 <DashboardTransactionSkeleton />
               ) : (
                 <TransactionList
-                  expenses={expenses}
+                  expenses={todayExpenses}
+                  showDate={false}
                   onDelete={handleDeleteExpense}
                   onEdit={setEditingExpense}
                 />
@@ -428,6 +412,22 @@ export function DashboardContent() {
           </Card>
         </div>
       </div>
+
+      <DailyLimitPrompt
+        isOpen={showDailyPrompt}
+        dateStr={todayStr}
+        defaultAmount={defaultTodayAmount}
+        onConfirm={handleConfirmDailyLimit}
+        onDismiss={handleDismissDailyPrompt}
+      />
+
+      <EditDailyLimitModal
+        isOpen={showEditLimit}
+        onClose={() => setShowEditLimit(false)}
+        dateStr={todayStr}
+        currentAmount={todayLimit}
+        onSave={handleSaveEditedLimit}
+      />
 
       <QuickAddSheet
         isOpen={showQuickAdd}
@@ -440,17 +440,14 @@ export function DashboardContent() {
         isOpen={!!categoryDetailSummary}
         onClose={() => setCategoryDetailSummary(null)}
         categoryName={categoryDetailSummary?.category.name ?? ""}
-        categoryIcon={categoryDetailSummary?.category.icon ?? "ðŸ“¦"}
+        categoryIcon={categoryDetailSummary?.category.icon ?? "📦"}
         total={categoryDetailSummary?.total ?? 0}
         count={categoryDetailSummary?.count ?? 0}
         expenses={categoryDetailExpenses}
         onDelete={handleDeleteExpense}
-        onEdit={(expense) => {
-          setEditingExpense(expense);
-        }}
+        onEdit={(expense) => setEditingExpense(expense)}
       />
 
-      {/* Modals */}
       <AddExpenseModal
         isOpen={showAddExpense}
         onClose={() => setShowAddExpense(false)}

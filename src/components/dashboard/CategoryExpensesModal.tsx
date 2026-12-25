@@ -32,12 +32,12 @@ export function CategoryExpensesModal({
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={title}>
-      <div className="space-y-1 pb-2 border-b border-gray-100 mb-4">
-        <p className="text-xs text-gray-500">Total dalam periode ini</p>
-        <p className="text-lg font-bold text-gray-900 tabular-nums">
+      <div className="space-y-1 pb-3 border-b border-border mb-4">
+        <p className="text-xs text-muted">Total dalam periode ini</p>
+        <p className="text-lg font-bold text-foreground tabular-nums">
           {formatRupiah(total)}
         </p>
-        <p className="text-xs text-gray-400">{count} transaksi</p>
+        <p className="text-xs text-muted-light">{count} transaksi</p>
       </div>
       <div className="max-h-[min(55vh,420px)] overflow-y-auto -mx-1 px-1">
         <TransactionList

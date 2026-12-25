@@ -1,28 +1,48 @@
-const CACHE_NAME = "moneylog-v1";
+const CACHE_NAME = "moneylog-v3";
 const STATIC_ASSETS = [
   "/",
-  "/login",
-  "/anggaran",
+  "/laporan",
+  "/hutang",
+  "/split-bill",
   "/profil",
+  "/login",
   "/manifest.json",
 ];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.allSettled(STATIC_ASSETS.map((url) => cache.add(url)))
+    )
   );
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+        )
       )
-    )
   );
   self.clients.claim();
+});
+
+self.addEventListener("sync", (event) => {
+  if (event.tag === "moneylog-sync") {
+    event.waitUntil(
+      self.clients
+        .matchAll({ type: "window", includeUncontrolled: true })
+        .then((clients) => {
+          for (const client of clients) {
+            client.postMessage({ type: "MONEYLOG_SYNC_TRIGGER" });
+          }
+        })
+    );
+  }
 });
 
 self.addEventListener("fetch", (event) => {
@@ -32,38 +52,52 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
 
-  // Skip Supabase API and auth requests
+  // Skip Supabase API, auth, HMR, and localhost dev static chunks so CSS updates immediately
+  const isLocalhost =
+    url.hostname === "localhost" || url.hostname === "127.0.0.1";
   if (
     url.hostname.includes("supabase") ||
     url.pathname.startsWith("/auth") ||
-    url.pathname.startsWith("/_next/webpack-hmr")
+    url.pathname.startsWith("/_next/webpack-hmr") ||
+    (isLocalhost && url.pathname.startsWith("/_next/static"))
   ) {
     return;
   }
 
-  // Network-first for navigation (HTML pages)
+  // Network-first for navigation (HTML pages) with offline fallback
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          if (response.ok) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          }
           return response;
         })
-        .catch(() => caches.match(request).then((r) => r || caches.match("/")))
+        .catch(() =>
+          caches.match(request).then((r) => r || caches.match("/"))
+        )
     );
     return;
   }
 
-  // Cache-first for static assets (_next/static)
-  if (url.pathname.startsWith("/_next/static")) {
+  // Cache-first for static assets (_next/static & icons)
+  if (
+    url.pathname.startsWith("/_next/static") ||
+    url.pathname.startsWith("/icons/")
+  ) {
     event.respondWith(
       caches.match(request).then(
         (cached) =>
           cached ||
           fetch(request).then((response) => {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+            if (response.ok) {
+              const clone = response.clone();
+              caches
+                .open(CACHE_NAME)
+                .then((cache) => cache.put(request, clone));
+            }
             return response;
           })
       )
@@ -71,16 +105,18 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Network-first for everything else
-  event.respondWith(
-    fetch(request)
-      .then((response) => {
-        if (response.ok) {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
-        }
-        return response;
-      })
-      .catch(() => caches.match(request))
-  );
+  // Network-first for other same-origin GET assets
+  if (url.origin === self.location.origin) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request))
+    );
+  }
 });

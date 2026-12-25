@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { format } from "date-fns";
+import { format, parseISO } from "date-fns";
 import { id as localeId } from "date-fns/locale";
 import { Trash2, Pencil, Receipt, X } from "lucide-react";
 import type { ExpenseWithCategory } from "@/lib/types";
 import { formatRupiahShort } from "@/lib/queries";
+import { normalizeHexColor } from "@/lib/chartColors";
 import { EmptyState } from "@/components/ui/EmptyState";
 
 interface TransactionListProps {
@@ -13,7 +14,6 @@ interface TransactionListProps {
   onDelete?: (id: string) => void;
   onEdit?: (expense: ExpenseWithCategory) => void;
   showDate?: boolean;
-  /** Saat false, sembunyikan baris nama kategori (mis. di modal filter per kategori). */
   showCategorySubline?: boolean;
 }
 
@@ -29,9 +29,9 @@ export function TransactionList({
   if (expenses.length === 0) {
     return (
       <EmptyState
-        icon={<Receipt size={40} />}
+        icon={<Receipt size={36} />}
         title="Belum ada transaksi"
-        description="Tambah pengeluaran pertamamu"
+        description="Ketuk tombol + untuk mencatat pengeluaran."
       />
     );
   }
@@ -43,8 +43,8 @@ export function TransactionList({
       {Object.entries(grouped).map(([date, items]) => (
         <div key={date} className="min-w-0">
           {showDate && (
-            <p className="text-[11px] font-medium text-gray-400 uppercase tracking-wider mb-2 truncate">
-              {format(new Date(date), "EEE, d MMM yyyy", {
+            <p className="text-[11px] font-medium text-muted uppercase tracking-wider mb-1.5 px-1 truncate">
+              {format(parseISO(date), "EEE, d MMM yyyy", {
                 locale: localeId,
               })}
             </p>
@@ -85,50 +85,53 @@ function TransactionRow({
   isActive: boolean;
   onToggle: () => void;
 }) {
-  const hasActions = onEdit || onDelete;
+  const hasActions = Boolean(onEdit || onDelete);
+  const catColor = normalizeHexColor(expense.categories?.color) ?? "#1f53aa";
 
   return (
     <div className="relative overflow-hidden rounded-xl w-full min-w-0">
-      {/* Main row */}
       <div
-        className="flex items-center gap-2.5 py-2.5 px-2 rounded-xl hover:bg-gray-50 transition-colors cursor-pointer w-full min-w-0"
+        className="flex items-center gap-2.5 py-2.5 px-2 rounded-xl hover:bg-surface-subtle/70 transition-colors cursor-pointer w-full min-w-0"
         onClick={hasActions ? onToggle : undefined}
       >
-        <div className="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center text-sm shrink-0">
+        <div
+          className="w-9 h-9 rounded-xl flex items-center justify-center text-sm shrink-0 ring-1 ring-black/5 dark:ring-white/10"
+          style={{ backgroundColor: `${catColor}1c` }}
+        >
           {expense.categories?.icon ?? "💰"}
         </div>
         <div className="flex-1 min-w-0 overflow-hidden">
           <p
-            className="text-[13px] font-medium text-gray-800 truncate capitalize"
+            className="text-[13px] font-medium text-foreground truncate capitalize"
             title={expense.description}
           >
             {expense.description}
           </p>
           {showCategorySubline && (
             <p
-              className="text-[10px] text-gray-400 leading-tight truncate"
+              className="text-[11px] text-muted leading-tight truncate"
               title={expense.categories?.name ?? "Lainnya"}
             >
               {expense.categories?.name ?? "Lainnya"}
             </p>
           )}
         </div>
-        <span className="text-[13px] font-semibold text-gray-900 tabular-nums shrink-0 ml-2">
+        <span className="text-[13px] font-semibold text-danger tabular-nums shrink-0 ml-2">
           -{formatRupiahShort(expense.amount)}
         </span>
       </div>
 
-      {/* Action bar — visible on tap (mobile) */}
       {isActive && hasActions && (
         <div className="flex items-center gap-1.5 px-2 pb-2 animate-fade-in w-full min-w-0 flex-wrap sm:flex-nowrap">
           {onEdit && (
             <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 onEdit(expense);
                 onToggle();
               }}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-primary text-xs font-medium hover:bg-emerald-100 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-soft text-primary text-xs font-medium hover:bg-primary/15 transition-colors cursor-pointer"
             >
               <Pencil size={12} />
               Edit
@@ -136,22 +139,25 @@ function TransactionRow({
           )}
           {onDelete && (
             <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 onDelete(expense.id);
               }}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-50 text-red-600 text-xs font-medium hover:bg-red-100 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-danger-soft text-danger text-xs font-medium hover:bg-danger/15 transition-colors cursor-pointer"
             >
               <Trash2 size={12} />
               Hapus
             </button>
           )}
           <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation();
               onToggle();
             }}
-            className="ml-auto p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 transition-colors cursor-pointer"
+            aria-label="Tutup aksi"
+            className="ml-auto p-1.5 rounded-lg text-muted hover:bg-surface-subtle transition-colors cursor-pointer"
           >
             <X size={14} />
           </button>

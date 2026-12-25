@@ -1,55 +1,84 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, User, Wallet, Receipt, Users } from "lucide-react";
-
-const navItems = [
-  { href: "/", label: "Beranda", icon: LayoutDashboard },
-  { href: "/hutang", label: "Hutang", icon: Receipt },
-  { href: "/split-bill", label: "Split Bill", icon: Users },
-  { href: "/profil", label: "Profil", icon: User },
-];
+import {
+  LayoutDashboard,
+  BarChart3,
+  Handshake,
+  User,
+  Wallet,
+} from "lucide-react";
+import { DebtSplitSheet } from "@/components/navigation/DebtSplitSheet";
 
 export function DesktopSidebar() {
   const pathname = usePathname();
+  const [showDebtSplit, setShowDebtSplit] = useState(false);
+
+  const isDebtOrSplit =
+    pathname.startsWith("/hutang") || pathname.startsWith("/split-bill");
+
+  const linkClass = (active: boolean) =>
+    `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer ${
+      active
+        ? "bg-primary-soft text-primary font-semibold"
+        : "text-muted hover:bg-surface-subtle hover:text-foreground"
+    }`;
 
   return (
-    <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 bg-white border-r border-brand-mint/80">
-      <div className="flex items-center gap-3 px-6 py-5 border-b border-brand-mint/60">
-        <div className="w-9 h-9 bg-[#136f2b] rounded-xl flex items-center justify-center shadow-sm shadow-[#136f2b]/25">
-          <Wallet size={18} className="text-white" />
+    <>
+      <aside className="hidden md:flex md:w-60 md:flex-col md:fixed md:inset-y-0 bg-surface border-r border-border">
+        <div className="flex items-center gap-2.5 px-5 py-4 border-b border-border">
+          <div className="w-8 h-8 bg-primary text-primary-foreground rounded-xl flex items-center justify-center shadow-xs">
+            <Wallet size={17} />
+          </div>
+          <span className="text-base font-bold text-foreground tracking-[-0.02em]">
+            MoneyLog
+          </span>
         </div>
-        <span className="text-lg font-bold text-gray-900">MoneyLog</span>
-      </div>
 
-      <nav className="flex-1 px-3 py-4 space-y-1">
-        {navItems.map((item) => {
-          const isActive = pathname === item.href;
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`relative flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200 ${
-                isActive
-                  ? "bg-emerald-50 text-primary"
-                  : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
-              }`}
-            >
-              {isActive && (
-                <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-6 bg-primary rounded-r-full animate-scale-in" />
-              )}
-              <Icon size={20} />
-              {item.label}
-            </Link>
-          );
-        })}
-      </nav>
+        <nav className="flex-1 px-3 py-4 space-y-1" aria-label="Navigasi samping">
+          <Link href="/" className={linkClass(pathname === "/")}>
+            <LayoutDashboard size={18} />
+            Beranda
+          </Link>
 
-      <div className="px-6 py-4 border-t border-brand-mint/60">
-        <p className="text-xs text-gray-400">MoneyLog v1.0</p>
-      </div>
-    </aside>
+          <Link
+            href="/laporan"
+            className={linkClass(pathname.startsWith("/laporan"))}
+          >
+            <BarChart3 size={18} />
+            Laporan
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => setShowDebtSplit(true)}
+            className={`w-full text-left ${linkClass(isDebtOrSplit)}`}
+          >
+            <Handshake size={18} />
+            Hutang & Split
+          </button>
+
+          <Link
+            href="/profil"
+            className={linkClass(pathname.startsWith("/profil"))}
+          >
+            <User size={18} />
+            Profil
+          </Link>
+        </nav>
+
+        <div className="px-5 py-3.5 border-t border-border">
+          <p className="text-[11px] text-muted-light">MoneyLog v2.0</p>
+        </div>
+      </aside>
+
+      <DebtSplitSheet
+        isOpen={showDebtSplit}
+        onClose={() => setShowDebtSplit(false)}
+      />
+    </>
   );
 }

@@ -1,13 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { useToast } from "@/components/ui/Toast";
+import { useTheme, type ThemeMode } from "@/components/providers/ThemeProvider";
 import { CategoryPersonalization } from "@/components/profil/CategoryPersonalization";
+import { DailyLimitSettingsCard } from "@/components/profil/DailyLimitSettingsCard";
+import { SyncIndicator } from "@/components/offline/SyncIndicator";
 import { ProfileSkeleton } from "@/components/ui/Skeleton";
+import { getOutboxItems } from "@/lib/offline/outbox";
+import { clearAllOfflineData } from "@/lib/offline/db";
 import {
   LogOut,
   User,
@@ -17,14 +24,27 @@ import {
   ChevronRight,
   Sparkles,
   Lock,
+  Monitor,
+  Sun,
+  Moon,
 } from "lucide-react";
 import { format } from "date-fns";
 import { id as localeId } from "date-fns/locale";
 
 type ProfileTab = "profil" | "personalisasi";
 
-export default function ProfilePage() {
-  const [tab, setTab] = useState<ProfileTab>("profil");
+const THEME_OPTIONS: { value: ThemeMode; label: string; Icon: typeof Sun }[] = [
+  { value: "system", label: "Sistem", Icon: Monitor },
+  { value: "light", label: "Terang", Icon: Sun },
+  { value: "dark", label: "Gelap", Icon: Moon },
+];
+
+function ProfileContent() {
+  const searchParams = useSearchParams();
+  const initialTab: ProfileTab =
+    searchParams.get("tab") === "personalisasi" ? "personalisasi" : "profil";
+
+  const [tab, setTab] = useState<ProfileTab>(initialTab);
   const [user, setUser] = useState<{
     email: string;
     fullName: string;
@@ -35,41 +55,74 @@ export default function ProfilePage() {
   const [showEditName, setShowEditName] = useState(false);
   const [editNameValue, setEditNameValue] = useState("");
   const [updatingName, setUpdatingName] = useState(false);
-  
+
   const supabase = createClient();
   const router = useRouter();
+  const confirm = useConfirm();
+  const toast = useToast();
+  const { mode, setMode } = useTheme();
+
+  useEffect(() => {
+    const t = searchParams.get("tab");
+    if (t === "personalisasi") setTab("personalisasi");
+  }, [searchParams]);
 
   useEffect(() => {
     async function loadProfile() {
-      const {
-        data: { user: authUser },
-      } = await supabase.auth.getUser();
-      if (authUser) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("*")
-          .eq("id", authUser.id)
-          .single();
-
-        const fullName =
-          profile?.full_name ??
-          authUser.user_metadata?.full_name ??
-          "Pengguna";
-
-        setUser({
-          email: authUser.email ?? "",
-          fullName,
-          createdAt: authUser.created_at,
-        });
-        setEditNameValue(fullName);
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        const authUser = session?.user;
+        if (authUser) {
+          let fullName = authUser.user_metadata?.full_name ?? "Pengguna";
+          if (navigator.onLine) {
+            const { data: profile } = await supabase
+              .from("profiles")
+              .select("*")
+              .eq("id", authUser.id)
+              .single();
+            if (profile?.full_name) fullName = profile.full_name;
+          }
+          setUser({
+            email: authUser.email ?? "",
+            fullName,
+            createdAt: authUser.created_at,
+          });
+          setEditNameValue(fullName);
+        }
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     }
-    loadProfile();
+    void loadProfile();
   }, [supabase]);
 
   const handleLogout = async () => {
+    const pending = await getOutboxItems().catch(() => []);
+    if (pending.length > 0) {
+      const proceed = await confirm({
+        title: `Masih ada ${pending.length} data belum tersinkron`,
+        description:
+          "Jika keluar sekarang, perubahan offline yang belum terkirim ke server akan terhapus dari perangkat ini.",
+        confirmLabel: "Tetap Keluar",
+        cancelLabel: "Batal",
+        variant: "danger",
+      });
+      if (!proceed) return;
+    } else {
+      const ok = await confirm({
+        title: "Keluar dari akun?",
+        description: "Kamu perlu masuk kembali untuk melihat catatan keuanganmu.",
+        confirmLabel: "Keluar",
+        cancelLabel: "Batal",
+        variant: "danger",
+      });
+      if (!ok) return;
+    }
+
     setLoggingOut(true);
+    await clearAllOfflineData().catch(() => {});
     await supabase.auth.signOut();
     router.push("/login");
     router.refresh();
@@ -86,28 +139,24 @@ export default function ProfilePage() {
       if (authUser) {
         const cleanedName = editNameValue.trim();
 
-        // 1. Update profiles table
         const { error: dbError } = await supabase
           .from("profiles")
           .update({ full_name: cleanedName })
           .eq("id", authUser.id);
-
         if (dbError) throw dbError;
 
-        // 2. Update auth user metadata
         const { error: authError } = await supabase.auth.updateUser({
           data: { full_name: cleanedName },
         });
-
         if (authError) throw authError;
 
-        // 3. Update local state
         setUser((prev) => (prev ? { ...prev, fullName: cleanedName } : null));
         setShowEditName(false);
+        toast.success("Nama berhasil diperbarui.");
       }
     } catch (err) {
       console.error("Error updating name:", err);
-      alert("Gagal memperbarui nama. Silakan coba lagi.");
+      toast.error("Gagal memperbarui nama. Periksa koneksi lalu coba lagi.");
     } finally {
       setUpdatingName(false);
     }
@@ -118,24 +167,31 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="max-w-lg mx-auto px-4 py-6 space-y-5">
-      <div className="md:hidden flex items-center gap-2.5 mb-1">
-        <h1 className="text-lg font-bold text-gray-900">Profil</h1>
+    <div className="max-w-lg mx-auto px-4 py-5 sm:py-6 space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-lg font-bold text-foreground tracking-[-0.01em]">
+          Profil
+        </h1>
+        <SyncIndicator />
       </div>
 
-      <div className="flex gap-1 p-1 bg-gray-100 rounded-xl" role="tablist" aria-label="Bagian profil">
+      <div
+        className="flex gap-1 p-1 bg-surface-subtle rounded-xl"
+        role="tablist"
+        aria-label="Bagian profil"
+      >
         <button
           type="button"
           role="tab"
           aria-selected={tab === "profil"}
           onClick={() => setTab("profil")}
-          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-sm font-medium transition-all ${
+          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-sm font-medium transition-all cursor-pointer ${
             tab === "profil"
-              ? "bg-white text-gray-900 shadow-sm ring-1 ring-black/5"
-              : "text-gray-500 hover:text-gray-700"
+              ? "bg-surface text-foreground shadow-sm ring-1 ring-border"
+              : "text-muted hover:text-foreground"
           }`}
         >
-          <User size={16} className="shrink-0 opacity-70" />
+          <User size={15} className="shrink-0" />
           Akun
         </button>
         <button
@@ -143,39 +199,72 @@ export default function ProfilePage() {
           role="tab"
           aria-selected={tab === "personalisasi"}
           onClick={() => setTab("personalisasi")}
-          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-sm font-medium transition-all ${
+          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-sm font-medium transition-all cursor-pointer ${
             tab === "personalisasi"
-              ? "bg-white text-gray-900 shadow-sm ring-1 ring-black/5"
-              : "text-gray-500 hover:text-gray-700"
+              ? "bg-surface text-foreground shadow-sm ring-1 ring-border"
+              : "text-muted hover:text-foreground"
           }`}
         >
-          <Sparkles size={16} className="shrink-0 opacity-70" />
+          <Sparkles size={15} className="shrink-0" />
           Personalisasi
         </button>
       </div>
 
       {tab === "profil" ? (
         <>
-          {/* Profile Card */}
           <Card>
             <div className="flex items-center gap-4">
-              <div className="w-16 h-16 bg-gradient-to-br from-primary to-[#0a4818] rounded-2xl flex items-center justify-center text-white text-xl font-bold shadow-lg shadow-primary/25 ring-2 ring-[#FFD300]/40">
+              <div className="w-14 h-14 bg-primary text-primary-foreground rounded-2xl flex items-center justify-center text-xl font-bold shrink-0">
                 {user?.fullName?.charAt(0)?.toUpperCase() ?? "U"}
               </div>
               <div className="flex-1 min-w-0">
-                <h2 className="text-lg font-bold text-gray-900 truncate">
+                <h2 className="text-base font-bold text-foreground truncate">
                   {user?.fullName}
                 </h2>
-                <p className="text-sm text-gray-500 truncate">{user?.email}</p>
+                <p className="text-sm text-muted truncate">{user?.email}</p>
               </div>
             </div>
           </Card>
 
-          {/* Info */}
+          {/* Theme selector */}
+          <Card>
+            <div className="flex items-center justify-between mb-3">
+              <div>
+                <h3 className="text-sm font-semibold text-foreground">
+                  Tampilan
+                </h3>
+                <p className="text-xs text-muted mt-0.5">
+                  Pilih tema terang, gelap, atau ikuti perangkat
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5 p-1 bg-surface-subtle rounded-xl">
+              {THEME_OPTIONS.map(({ value, label, Icon }) => {
+                const active = mode === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setMode(value)}
+                    aria-pressed={active}
+                    className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                      active
+                        ? "bg-surface text-foreground shadow-sm ring-1 ring-border"
+                        : "text-muted hover:text-foreground"
+                    }`}
+                  >
+                    <Icon size={14} />
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </Card>
+
           <Card padding={false}>
-            <div className="divide-y divide-gray-50">
+            <div className="divide-y divide-border">
               <InfoRow
-                icon={<User size={18} />}
+                icon={<User size={17} />}
                 label="Nama"
                 value={user?.fullName ?? "-"}
                 onClick={() => {
@@ -186,12 +275,12 @@ export default function ProfilePage() {
                 }}
               />
               <InfoRow
-                icon={<Mail size={18} />}
+                icon={<Mail size={17} />}
                 label="Email"
                 value={user?.email ?? "-"}
               />
               <InfoRow
-                icon={<Calendar size={18} />}
+                icon={<Calendar size={17} />}
                 label="Bergabung"
                 value={
                   user?.createdAt
@@ -202,14 +291,13 @@ export default function ProfilePage() {
                 }
               />
               <InfoRow
-                icon={<Shield size={18} />}
+                icon={<Shield size={17} />}
                 label="Keamanan"
                 value="Email & Password"
               />
             </div>
           </Card>
 
-          {/* Logout */}
           <Button
             variant="danger"
             size="lg"
@@ -217,11 +305,10 @@ export default function ProfilePage() {
             onClick={handleLogout}
             disabled={loggingOut}
           >
-            <LogOut size={18} />
+            <LogOut size={17} />
             {loggingOut ? "Keluar..." : "Keluar dari Akun"}
           </Button>
 
-          {/* Modal Edit Nama */}
           <Modal
             isOpen={showEditName}
             onClose={() => setShowEditName(false)}
@@ -229,7 +316,7 @@ export default function ProfilePage() {
           >
             <form onSubmit={handleUpdateName} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1.5">
+                <label className="block text-xs font-medium text-muted mb-1.5">
                   Nama Lengkap Baru
                 </label>
                 <input
@@ -237,7 +324,7 @@ export default function ProfilePage() {
                   value={editNameValue}
                   onChange={(e) => setEditNameValue(e.target.value)}
                   placeholder="Masukkan nama lengkap Anda"
-                  className="w-full px-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-shadow"
+                  className="w-full px-3.5 py-2.5 text-sm bg-surface-subtle/50 border border-border rounded-xl text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
                   required
                   autoFocus
                 />
@@ -249,9 +336,20 @@ export default function ProfilePage() {
           </Modal>
         </>
       ) : (
-        <CategoryPersonalization />
+        <div className="space-y-4">
+          <DailyLimitSettingsCard />
+          <CategoryPersonalization />
+        </div>
       )}
     </div>
+  );
+}
+
+export default function ProfilePage() {
+  return (
+    <Suspense fallback={<ProfileSkeleton />}>
+      <ProfileContent />
+    </Suspense>
   );
 }
 
@@ -282,21 +380,21 @@ function InfoRow({
             }
           : undefined
       }
-      className={`flex items-center gap-3 px-5 py-4 ${
+      className={`flex items-center gap-3 px-5 py-3.5 ${
         isClickable
-          ? "cursor-pointer hover:bg-gray-50/50 transition-colors focus:outline-none focus:bg-gray-50/50"
+          ? "cursor-pointer hover:bg-surface-subtle/50 transition-colors focus:outline-none"
           : ""
       }`}
     >
-      <span className="text-gray-400">{icon}</span>
+      <span className="text-muted">{icon}</span>
       <div className="flex-1 min-w-0">
-        <p className="text-xs text-gray-400">{label}</p>
-        <p className="text-sm font-medium text-gray-800 truncate">{value}</p>
+        <p className="text-[11px] text-muted">{label}</p>
+        <p className="text-sm font-medium text-foreground truncate">{value}</p>
       </div>
       {isClickable ? (
-        <ChevronRight size={16} className="text-gray-400 shrink-0" />
+        <ChevronRight size={16} className="text-muted-light shrink-0" />
       ) : (
-        <Lock size={14} className="text-gray-300 shrink-0" />
+        <Lock size={14} className="text-muted-light shrink-0" />
       )}
     </div>
   );

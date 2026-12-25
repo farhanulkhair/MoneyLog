@@ -24,6 +24,9 @@ interface EditExpenseModalProps {
   ) => Promise<void>;
 }
 
+const inputClass =
+  "w-full px-3.5 py-2.5 text-sm bg-surface-subtle/60 border border-border rounded-xl text-foreground placeholder:text-muted-light focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-shadow";
+
 export function EditExpenseModal({
   isOpen,
   onClose,
@@ -72,20 +75,20 @@ export function EditExpenseModal({
     <Modal isOpen={isOpen} onClose={onClose} title="Edit Pengeluaran">
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="block text-xs font-medium text-gray-600 mb-1.5">
+          <label className="block text-xs font-medium text-muted mb-1.5">
             Deskripsi
           </label>
           <input
             type="text"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="w-full px-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-shadow"
+            className={inputClass}
             required
           />
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-gray-600 mb-1.5">
+          <label className="block text-xs font-medium text-muted mb-1.5">
             Jumlah (ribu Rp)
           </label>
           <input
@@ -93,26 +96,26 @@ export function EditExpenseModal({
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             min={1}
-            className="w-full px-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-shadow"
+            className={`${inputClass} tabular-nums`}
             required
           />
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-gray-600 mb-1.5">
+          <label className="block text-xs font-medium text-muted mb-1.5">
             Tanggal
           </label>
           <input
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
-            className="w-full px-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-shadow"
+            className={inputClass}
             required
           />
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-gray-600 mb-1.5">
+          <label className="block text-xs font-medium text-muted mb-1.5">
             Kategori
           </label>
           <div className="grid grid-cols-3 gap-2">
@@ -121,14 +124,14 @@ export function EditExpenseModal({
                 key={cat.id}
                 type="button"
                 onClick={() => setCategoryId(cat.id)}
-                className={`flex flex-col items-center gap-1 py-2.5 px-2 rounded-xl border-2 transition-all text-center ${
+                className={`flex flex-col items-center gap-1 py-2.5 px-2 rounded-xl border transition-all text-center cursor-pointer ${
                   categoryId === cat.id
-                    ? "border-primary bg-emerald-50"
-                    : "border-gray-100 bg-gray-50 hover:border-gray-200"
+                    ? "border-primary bg-primary-soft ring-1 ring-primary/30"
+                    : "border-border bg-surface-subtle/50 hover:border-border-strong"
                 }`}
               >
                 <span className="text-lg">{cat.icon}</span>
-                <span className="text-[11px] font-medium text-gray-700 leading-tight">
+                <span className="text-[11px] font-medium text-foreground leading-tight truncate max-w-full">
                   {cat.name}
                 </span>
               </button>
@@ -137,13 +140,13 @@ export function EditExpenseModal({
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-gray-600 mb-1.5">
+          <label className="block text-xs font-medium text-muted mb-1.5">
             Transfer (opsional)
           </label>
           <select
             value={transferId}
             onChange={(e) => setTransferId(e.target.value)}
-            className="w-full px-3.5 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-shadow"
+            className={inputClass}
           >
             <option value="">-- Pilih transfer --</option>
             {transfers.map((t) => (

@@ -63,7 +63,7 @@ export function generateExpenseReport({
     body: categoryRows,
     theme: "grid",
     headStyles: {
-      fillColor: [99, 102, 241],
+      fillColor: [31, 83, 170],
       fontSize: 9,
       fontStyle: "bold",
     },
@@ -110,7 +110,7 @@ export function generateExpenseReport({
     body: transactionRows,
     theme: "striped",
     headStyles: {
-      fillColor: [99, 102, 241],
+      fillColor: [31, 83, 170],
       fontSize: 8,
       fontStyle: "bold",
     },
@@ -148,7 +148,7 @@ export function generateSplitBillPDF({
   // Header
   doc.setFont("helvetica", "bold");
   doc.setFontSize(18);
-  doc.setTextColor(19, 111, 43); // brand green #136f2b
+  doc.setTextColor(31, 83, 170); // sapphire navy #1F53AA
   doc.text("Rincian Split Bill", pageWidth / 2, 20, { align: "center" });
 
   doc.setFont("helvetica", "normal");
@@ -205,7 +205,7 @@ export function generateSplitBillPDF({
     body: tableRows,
     theme: "grid",
     headStyles: {
-      fillColor: [19, 111, 43], // #136f2b
+      fillColor: [31, 83, 170], // #1F53AA
       fontSize: 9,
       fontStyle: "bold",
     },
